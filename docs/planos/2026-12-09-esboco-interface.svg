@@ -1,0 +1,541 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1840" height="2800" viewBox="0 0 1840 2800">
+<style>
+.t{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;fill:#cccccc}
+.s{font-size:11px}
+.b{font-weight:600}
+.mu{fill:#8b8b8b}
+.ok{fill:#89d185}
+.bad{fill:#f48771}
+.wa{fill:#cca700}
+.ac{fill:#3794ff}
+.w{fill:#ffffff}
+.mono{font-family:Consolas,'Courier New',monospace;font-size:12px;fill:#cccccc}
+.an{fill:none;stroke:#ff2d2d;stroke-width:3}
+.nc{fill:#ff2d2d;stroke:#ffffff;stroke-width:2}
+.nt{font-family:'Segoe UI',Arial,sans-serif;font-size:14px;font-weight:700;fill:#ffffff;text-anchor:middle}
+.h1{font-family:'Segoe UI',Arial,sans-serif;font-size:26px;font-weight:600;fill:#222222}
+.h2{font-family:'Segoe UI',Arial,sans-serif;font-size:18px;font-weight:600;fill:#333333}
+.lt{font-family:'Segoe UI',Arial,sans-serif;font-size:15px;font-weight:600;fill:#222222}
+.ld{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;fill:#4a4a4a}
+.btn{fill:#0e639c}
+.btn2{fill:#3a3d41}
+.box{fill:#252526;stroke:#454545}
+.sbc{fill:#007acc}
+</style>
+<rect width="1840" height="2800" fill="#f3f3f3"/>
+<text x="40" y="38" class="h1">Extensão RISC-V TCC no VS Code: esboço da interface</text>
+<text x="40" y="66" class="h2">Tela 1: painel RISC-V (uso diário: programas, bases, placa)</text>
+
+<!-- ===================== TELA 1 ===================== -->
+<g transform="translate(40,80)">
+<rect x="0" y="0" width="1300" height="860" rx="8" fill="#1e1e1e"/>
+<rect x="0" y="0" width="1300" height="30" rx="8" fill="#3c3c3c"/>
+<rect x="0" y="20" width="1300" height="10" fill="#3c3c3c"/>
+<text x="16" y="20" class="t s">Arquivo   Editar   Seleção   Ver   Acessar   Executar   Terminal   Ajuda</text>
+<text x="650" y="20" class="t s" text-anchor="middle">main.c · processador_riscV · Visual Studio Code</text>
+
+<rect x="0" y="30" width="48" height="806" fill="#333333"/>
+<text x="24" y="68" class="t" font-size="20" text-anchor="middle">📄</text>
+<text x="24" y="116" class="t" font-size="20" text-anchor="middle">🔍</text>
+<rect x="0" y="140" width="3" height="40" fill="#ffffff"/>
+<rect x="11" y="146" width="26" height="26" rx="4" fill="none" stroke="#ffffff" stroke-width="2"/>
+<text x="24" y="164" class="t w b s" text-anchor="middle">RV</text>
+<text x="24" y="214" class="t" font-size="20" text-anchor="middle">🧪</text>
+
+<rect x="48" y="30" width="300" height="806" fill="#252526"/>
+<text x="60" y="45" class="t s mu">RISC-V TCC</text>
+<rect x="48" y="50" width="300" height="18" fill="#2d2d2d"/>
+<text x="56" y="63" class="t s b">▸ PROCESSADOR   <tspan class="mu" font-weight="400">processador_riscV · contrato 1.0.0</tspan></text>
+
+<rect x="48" y="70" width="300" height="22" fill="#2d2d2d"/>
+<text x="56" y="86" class="t s b">▾ PROGRAMAS</text>
+<text x="252" y="87" class="t" font-size="13">🔨</text>
+<text x="274" y="87" class="t" font-size="13">🧪</text>
+<text x="296" y="87" class="t" font-size="13">⚡</text>
+<text x="318" y="87" class="t" font-size="13">🔍</text>
+<rect x="48" y="96" width="300" height="22" fill="#37373d"/>
+<text x="64" y="111" class="t"><tspan class="ok">✔</tspan>  leds   <tspan class="s mu">ativo · IMEM 30% · DMEM 41%</tspan></text>
+<rect x="48" y="118" width="300" height="22" fill="#2a2d2e"/>
+<text x="64" y="133" class="t"><tspan class="ok">✔</tspan>  calculadora</text>
+<text x="278" y="134" class="t" font-size="12">🔨</text>
+<text x="298" y="134" class="t" font-size="12">🧪</text>
+<text x="318" y="134" class="t" font-size="12">⚡</text>
+<text x="64" y="155" class="t"><tspan class="bad">✖</tspan>  autoteste_placa   <tspan class="s bad">não cabe</tspan></text>
+<text x="64" y="177" class="t"><tspan class="ok">✔</tspan>  selftest   <tspan class="s wa">IMEM 92% ⚠</tspan></text>
+<text x="64" y="199" class="t"><tspan class="mu">○</tspan>  asm_exemplo   <tspan class="s mu">não compilado</tspan></text>
+<text x="60" y="221" class="t ac">🔎 Todos os programas (6)…</text>
+
+<rect x="48" y="236" width="300" height="22" fill="#2d2d2d"/>
+<text x="56" y="252" class="t s b">▾ BASES</text>
+<text x="274" y="253" class="t" font-size="13">🔍</text>
+<text x="296" y="253" class="t" font-size="13">➕</text>
+<text x="318" y="253" class="t" font-size="13">▦</text>
+<text x="60" y="277" class="t s mu">Em uso</text>
+<rect x="48" y="284" width="300" height="22" fill="#37373d"/>
+<text x="72" y="299" class="t">◉  explore_1209   <tspan class="s ok">WNS +0,41</tspan></text>
+<text x="60" y="321" class="t s mu">Fixadas</text>
+<text x="72" y="343" class="t">📌 impl_6   <tspan class="s mu">GUI · +0,33</tspan></text>
+<text x="72" y="365" class="t">📌 padrao_1205   <tspan class="s mu">+0,12</tspan></text>
+<text x="60" y="387" class="t s mu">Recentes</text>
+<text x="72" y="409" class="t">○  impl_13   <tspan class="s mu">GUI · +0,29</tspan></text>
+<text x="72" y="431" class="t">○  phys_1208   <tspan class="s mu">+0,38</tspan></text>
+<text x="72" y="453" class="t">○  maior_esforco   <tspan class="s bad">GUI · −0,05</tspan></text>
+<text x="60" y="475" class="t ac">🔎 Todas as bases (61)…</text>
+
+<rect x="48" y="490" width="300" height="22" fill="#2d2d2d"/>
+<text x="56" y="506" class="t s b">▾ PLACA</text>
+<text x="318" y="507" class="t" font-size="13">🔍</text>
+<text x="64" y="531" class="t"><tspan class="ok">✔</tspan> Nexys A7 ok   <tspan class="s mu">conferida 14:02</tspan></text>
+<text x="64" y="553" class="t">⚡ Gravar o último .bit</text>
+<text x="64" y="575" class="t">📂 Gravar um arquivo .bit…</text>
+
+<rect x="348" y="30" width="952" height="35" fill="#252526"/>
+<rect x="348" y="30" width="120" height="35" fill="#2d2d2d"/>
+<text x="366" y="52" class="t mu">main.c</text>
+<rect x="468" y="30" width="200" height="35" fill="#1e1e1e"/>
+<rect x="468" y="30" width="200" height="2" fill="#3794ff"/>
+<text x="486" y="52" class="t w">▦ Comparação de bases</text>
+
+<text x="370" y="100" class="t w" font-size="18">Comparação de bases</text>
+<rect x="370" y="115" width="300" height="28" rx="2" fill="#3c3c3c"/>
+<text x="380" y="134" class="t mu">🔍 Buscar base (nome, diretiva, data)…</text>
+<text x="690" y="134" class="t">☑ só as que servem para troca      Fonte: <tspan class="w">todas ▾</tspan>      Ordenar: <tspan class="w">WNS ▾</tspan></text>
+<rect x="370" y="160" width="910" height="28" fill="#252526"/>
+<text x="400" y="179" class="t s b mu">BASE</text>
+<text x="530" y="179" class="t s b mu">FONTE</text>
+<text x="590" y="179" class="t s b mu">PROGRAMA</text>
+<text x="690" y="179" class="t s b mu">WNS (ns)</text>
+<text x="780" y="179" class="t s b mu">FMAX</text>
+<text x="870" y="179" class="t s b mu">LUTs (LUTRAM)</text>
+<text x="990" y="179" class="t s b mu">FFs</text>
+<text x="1060" y="179" class="t s b mu">DATA</text>
+<text x="1150" y="179" class="t s b mu">AÇÃO</text>
+<rect x="370" y="188" width="910" height="30" fill="#04395e"/>
+<text x="380" y="208" class="t w">✔</text><text x="400" y="208" class="t w">explore_1209</text><text x="530" y="208" class="t">synth</text><text x="590" y="208" class="t">selftest</text><text x="690" y="208" class="t ok">+0,41</text><text x="780" y="208" class="t">104 MHz</text><text x="870" y="208" class="t">1 234 (600)</text><text x="990" y="208" class="t">345</text><text x="1060" y="208" class="t">09/12</text><text x="1150" y="208" class="t s mu">em uso</text>
+<text x="400" y="238" class="t">phys_1208</text><text x="530" y="238" class="t">synth</text><text x="590" y="238" class="t">selftest</text><text x="690" y="238" class="t ok">+0,38</text><text x="780" y="238" class="t">104 MHz</text><text x="870" y="238" class="t">1 240 (600)</text><text x="990" y="238" class="t">347</text><text x="1060" y="238" class="t">08/12</text>
+<text x="400" y="268" class="t">impl_6</text><text x="530" y="268" class="t">GUI</text><text x="590" y="268" class="t">placa</text><text x="690" y="268" class="t ok">+0,33</text><text x="780" y="268" class="t">103 MHz</text><text x="870" y="268" class="t">1 228 (600)</text><text x="990" y="268" class="t">344</text><text x="1060" y="268" class="t">09/12</text>
+<text x="400" y="298" class="t">impl_13</text><text x="530" y="298" class="t">GUI</text><text x="590" y="298" class="t">placa</text><text x="690" y="298" class="t ok">+0,29</text><text x="780" y="298" class="t">103 MHz</text><text x="870" y="298" class="t">1 231 (600)</text><text x="990" y="298" class="t">345</text><text x="1060" y="298" class="t">09/12</text>
+<text x="400" y="328" class="t">padrao_1205</text><text x="530" y="328" class="t">synth</text><text x="590" y="328" class="t">leds</text><text x="690" y="328" class="t wa">+0,12</text><text x="780" y="328" class="t">101 MHz</text><text x="870" y="328" class="t">1 219 (600)</text><text x="990" y="328" class="t">341</text><text x="1060" y="328" class="t">05/12</text>
+<text x="400" y="358" class="t">maior_esforco</text><text x="530" y="358" class="t">GUI</text><text x="590" y="358" class="t">placa</text><text x="690" y="358" class="t bad">−0,05</text><text x="780" y="358" class="t">99 MHz</text><text x="870" y="358" class="t">1 225 (600)</text><text x="990" y="358" class="t">343</text><text x="1060" y="358" class="t">09/12</text>
+<rect x="1150" y="222" width="70" height="22" rx="2" class="btn"/><text x="1185" y="238" class="t w s" text-anchor="middle">usar</text>
+<rect x="1150" y="252" width="70" height="22" rx="2" class="btn"/><text x="1185" y="268" class="t w s" text-anchor="middle">usar</text>
+<rect x="1150" y="282" width="70" height="22" rx="2" class="btn"/><text x="1185" y="298" class="t w s" text-anchor="middle">usar</text>
+<rect x="1150" y="312" width="70" height="22" rx="2" class="btn"/><text x="1185" y="328" class="t w s" text-anchor="middle">usar</text>
+<rect x="1150" y="342" width="70" height="22" rx="2" class="btn"/><text x="1185" y="358" class="t w s" text-anchor="middle">usar</text>
+
+<rect x="348" y="378" width="952" height="1" fill="#3c3c3c"/>
+<rect x="348" y="379" width="952" height="32" fill="#252526"/>
+<rect x="348" y="379" width="160" height="32" fill="#1e1e1e"/>
+<rect x="348" y="379" width="160" height="2" fill="#3794ff"/>
+<text x="364" y="400" class="t w">✔ Último job</text>
+<text x="390" y="440" class="t w" font-size="15">Programa leds → base explore_1209 → placa</text>
+<text x="390" y="470" class="t"><tspan class="ok">✔</tspan>  build_sw          código 1236 B / 4096 B (IMEM 30%) · dados+bss até 0x1A0 (DMEM 41%)</text>
+<text x="390" y="496" class="t"><tspan class="ok">✔</tspan>  trocar_programa   bitstream: build\programa\leds\top_core.bit (58 s)</text>
+<text x="390" y="522" class="t"><tspan class="ok">✔</tspan>  programar_placa   gravado em 2,4 s · placa gravada</text>
+<text x="390" y="556" class="t mu">Duração total 1:42 ·  <tspan class="ac">Abrir log</tspan>  ·  <tspan class="ac">Abrir pasta do .bit</tspan></text>
+
+<rect x="348" y="600" width="952" height="236" fill="#1e1e1e"/>
+<rect x="348" y="600" width="952" height="1" fill="#3c3c3c"/>
+<text x="366" y="622" class="t s mu">PROBLEMAS      <tspan class="w">SAÍDA</tspan>      TERMINAL      RESULTADOS DOS TESTES</text>
+<rect x="432" y="628" width="40" height="1" fill="#ffffff"/>
+<rect x="1150" y="609" width="130" height="20" fill="#3c3c3c"/>
+<text x="1160" y="623" class="t s">RISC-V TCC ▾</text>
+<text x="366" y="668" class="mono mu">----------------------------------------------------------------</text>
+<text x="366" y="686" class="mono w">&gt; powershell -NoProfile -ExecutionPolicy Bypass -File scripts\trocar_programa.ps1 leds -Base explore_1209</text>
+<text x="366" y="704" class="mono mu">----------------------------------------------------------------</text>
+<text x="366" y="740" class="mono">base: D:\...\build\synth\explore_1209\top_core_routed.dcp</text>
+<text x="366" y="758" class="mono">IMEM: 176 celulas cobrem 1024 x 32 bits</text>
+<text x="366" y="776" class="mono">544 INITs alterados; leitura de volta: IMEM 0, DMEM 0, ...</text>
+<text x="366" y="794" class="mono">OK</text>
+<text x="366" y="812" class="mono">bitstream: D:\...\build\programa\leds\top_core.bit</text>
+
+<rect x="900" y="752" width="390" height="74" rx="4" class="box"/>
+<text x="916" y="776" class="t"><tspan class="ok">✔</tspan>  Programa leds gravado na placa (1:42)</text>
+<rect x="1150" y="790" width="124" height="24" rx="2" class="btn"/>
+<text x="1212" y="807" class="t w s" text-anchor="middle">Ver resultado</text>
+<rect x="1060" y="790" width="80" height="24" rx="2" class="btn2"/>
+<text x="1100" y="807" class="t w s" text-anchor="middle">Ver saída</text>
+
+<rect x="56" y="700" width="284" height="128" rx="4" class="box"/>
+<text x="68" y="722" class="t w b">processador_riscV</text>
+<text x="68" y="740" class="t s mu">RV32I do TCC, Nexys A7 · processador.json</text>
+<text x="68" y="760" class="t s">contrato 1.0.0 · top top_core</text>
+<text x="68" y="778" class="t s">IMEM 4 KiB · program_bytes.mem</text>
+<text x="68" y="796" class="t s">DMEM 1 KiB · data.mem (pilha 256 B)</text>
+<text x="68" y="814" class="t s">projeto vivado/processador_riscV.xpr</text>
+<rect x="0" y="836" width="1300" height="24" class="sbc"/>
+<rect x="0" y="852" width="1300" height="8" class="sbc"/>
+<text x="60" y="853" class="t w s">⚙ processador_riscV</text>
+<text x="212" y="853" class="t w s">App: leds ✔</text>
+<text x="302" y="853" class="t w s">Modo: Placa</text>
+<text x="390" y="853" class="t w" font-size="14">▷</text>
+<text x="418" y="853" class="t w s">🔨</text>
+<text x="472" y="853" class="t w s">Base: explore_1209 · WNS +0,41 ns ✓</text>
+<text x="700" y="853" class="t w s">✔ Placa: ok</text>
+<text x="964" y="853" class="t w s">✔ leds → placa · 1:42</text>
+
+<rect x="4" y="138" width="40" height="44" rx="6" class="an"/>
+<rect x="52" y="48" width="292" height="22" rx="6" class="an"/>
+<rect x="204" y="832" width="232" height="32" rx="6" class="an"/>
+<rect x="246" y="70" width="98" height="24" rx="6" class="an"/>
+<rect x="272" y="117" width="72" height="24" rx="6" class="an"/>
+<rect x="52" y="205" width="292" height="24" rx="6" class="an"/>
+<rect x="52" y="234" width="292" height="248" rx="6" class="an"/>
+<rect x="464" y="832" width="320" height="32" rx="6" class="an"/>
+<rect x="52" y="488" width="292" height="96" rx="6" class="an"/>
+<rect x="362" y="74" width="926" height="300" rx="6" class="an"/>
+<rect x="470" y="32" width="196" height="32" rx="6" class="an"/>
+<rect x="352" y="382" width="934" height="196" rx="6" class="an"/>
+<rect x="1144" y="786" width="136" height="32" rx="6" class="an"/>
+<rect x="352" y="604" width="540" height="226" rx="6" class="an"/>
+<rect x="956" y="832" width="170" height="32" rx="6" class="an"/>
+<rect x="52" y="832" width="148" height="32" rx="6" class="an"/>
+
+<g><circle cx="-18" cy="160" r="13" class="nc"/><text x="-18" y="165" class="nt">1</text></g>
+<g><circle cx="364" cy="59" r="13" class="nc"/><text x="364" y="64" class="nt">28</text></g>
+<g><circle cx="320" cy="882" r="13" class="nc"/><text x="320" y="887" class="nt">2</text></g>
+<g><circle cx="228" cy="82" r="13" class="nc"/><text x="228" y="87" class="nt">3</text></g>
+<g><circle cx="254" cy="130" r="13" class="nc"/><text x="254" y="135" class="nt">4</text></g>
+<g><circle cx="320" cy="217" r="13" class="nc"/><text x="320" y="222" class="nt">5</text></g>
+<g><circle cx="200" cy="247" r="13" class="nc"/><text x="200" y="252" class="nt">6</text></g>
+<g><circle cx="624" cy="882" r="13" class="nc"/><text x="624" y="887" class="nt">7</text></g>
+<g><circle cx="200" cy="501" r="13" class="nc"/><text x="200" y="506" class="nt">8</text></g>
+<g><circle cx="1288" cy="78" r="13" class="nc"/><text x="1288" y="83" class="nt">9</text></g>
+<g><circle cx="1286" cy="396" r="13" class="nc"/><text x="1286" y="401" class="nt">10</text></g>
+<g><circle cx="880" cy="640" r="13" class="nc"/><text x="880" y="645" class="nt">11</text></g>
+<g><circle cx="1040" cy="882" r="13" class="nc"/><text x="1040" y="887" class="nt">12</text></g>
+<g><circle cx="126" cy="882" r="13" class="nc"/><text x="126" y="887" class="nt">13</text></g>
+</g>
+
+<g transform="translate(1370,80)">
+<rect x="0" y="0" width="440" height="905" rx="10" fill="#ffffff" stroke="#dddddd"/>
+<text x="20" y="34" class="h2">O que cada marcação faz</text>
+<g transform="translate(20,60)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">1</text>
+<text x="36" y="10" class="lt">Começa aqui</text>
+<text x="36" y="30" class="ld">Ícone da extensão: abre o painel RISC-V.</text></g>
+<g transform="translate(20,118)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">2</text>
+<text x="36" y="10" class="lt">Ciclo do dia a dia (barra de status)</text>
+<text x="36" y="30" class="ld">App ativo → Modo (Simulação/Placa) → ▷ executa.</text>
+<text x="36" y="48" class="ld">🔨 só compila o app ativo.</text></g>
+<g transform="translate(20,194)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">3</text>
+<text x="36" y="10" class="lt">Compilar · Simular · Gravar</text>
+<text x="36" y="30" class="ld">Botões no título de Programas; agem no app ativo.</text></g>
+<g transform="translate(20,252)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">4</text>
+<text x="36" y="10" class="lt">Mesmas ações em outro app</text>
+<text x="36" y="30" class="ld">Aparecem ao passar o mouse; não trocam o ativo.</text>
+<text x="36" y="48" class="ld">Clique direito: .lst, instalar .mem, gerar bitstream.</text></g>
+<g transform="translate(20,328)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">5</text>
+<text x="36" y="10" class="lt">Busca de programas</text>
+<text x="36" y="30" class="ld">Árvore: ativo + 4 últimos usados; o resto na busca.</text></g>
+<g transform="translate(20,386)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">6</text>
+<text x="36" y="10" class="lt">Bases: em uso, fixadas, recentes</text>
+<text x="36" y="30" class="ld">🔍 busca · ➕ nova base (ver 26) · ▦ comparação.</text></g>
+<g transform="translate(20,444)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">7</text>
+<text x="36" y="10" class="lt">Base em uso e placa (barra)</text>
+<text x="36" y="30" class="ld">Base: abre a busca. Placa: roda o -Detect (ver 24).</text></g>
+<g transform="translate(20,502)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">8</text>
+<text x="36" y="10" class="lt">Placa</text>
+<text x="36" y="30" class="ld">Estado; gravar o último .bit ou um .bit avulso.</text></g>
+<g transform="translate(20,560)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">9</text>
+<text x="36" y="10" class="lt">Aba "Comparação de bases"</text>
+<text x="36" y="30" class="ld">Abre pelo ▦ de Bases; busca, filtros, "usar".</text></g>
+<g transform="translate(20,618)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">10</text>
+<text x="36" y="10" class="lt">Aba "Último job" (outra aba)</text>
+<text x="36" y="30" class="ld">Abre por "Ver resultado" na notificação do fim.</text></g>
+<g transform="translate(20,676)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">11</text>
+<text x="36" y="10" class="lt">Saída dos scripts</text>
+<text x="36" y="30" class="ld">Comando completo entre separadores; erros do gcc</text>
+<text x="36" y="48" class="ld">e do xvlog também vão para Problemas.</text></g>
+<g transform="translate(20,752)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">12</text>
+<text x="36" y="10" class="lt">O que está rodando</text>
+<text x="36" y="30" class="ld">Parado: último resultado. Rodando: ver 25.</text></g>
+<g transform="translate(20,810)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">13</text>
+<text x="36" y="10" class="lt">Projeto e configurações</text>
+<text x="36" y="30" class="ld">Nome do processador; tooltip com o descritor.</text>
+<text x="36" y="48" class="ld">Clique: trocar .xpr, pasta dos apps (ver 21).</text></g>
+<g transform="translate(20,872)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">28</text>
+<text x="36" y="10" class="lt">Processador (descritor processador.json)</text></g>
+</g>
+
+<!-- ===================== TELA 2 ===================== -->
+<text x="40" y="1000" class="h2">Tela 2: aba Testing (testbenches do run_tb.ps1) e busca rápida de bases</text>
+<g transform="translate(40,1020)">
+<rect x="0" y="0" width="1300" height="860" rx="8" fill="#1e1e1e"/>
+<rect x="0" y="0" width="1300" height="30" rx="8" fill="#3c3c3c"/>
+<rect x="0" y="20" width="1300" height="10" fill="#3c3c3c"/>
+<text x="16" y="20" class="t s">Arquivo   Editar   Seleção   Ver   Acessar   Executar   Terminal   Ajuda</text>
+<text x="650" y="20" class="t s" text-anchor="middle">decoder.sv · processador_riscV · Visual Studio Code</text>
+
+<rect x="0" y="30" width="48" height="806" fill="#333333"/>
+<text x="24" y="68" class="t" font-size="20" text-anchor="middle">📄</text>
+<text x="24" y="116" class="t" font-size="20" text-anchor="middle">🔍</text>
+<rect x="11" y="146" width="26" height="26" rx="4" fill="none" stroke="#8b8b8b" stroke-width="2"/>
+<text x="24" y="164" class="t mu b s" text-anchor="middle">RV</text>
+<rect x="0" y="190" width="3" height="40" fill="#ffffff"/>
+<text x="24" y="218" class="t" font-size="20" text-anchor="middle">🧪</text>
+
+<rect x="48" y="30" width="300" height="806" fill="#252526"/>
+<text x="60" y="52" class="t s mu">TESTING</text>
+<text x="252" y="53" class="t" font-size="13">▶</text>
+<text x="274" y="53" class="t" font-size="13">⟳</text>
+<text x="296" y="53" class="t" font-size="13">⏹</text>
+<text x="318" y="53" class="t" font-size="13">⋯</text>
+<rect x="56" y="64" width="284" height="24" rx="2" fill="#3c3c3c"/>
+<text x="64" y="81" class="t s mu">Filtrar (ex.: alu, @failed)</text>
+<text x="56" y="111" class="t">▾ Testbenches   <tspan class="s mu">9 de 12 passaram</tspan></text>
+<text x="76" y="135" class="t"><tspan class="ok">✔</tspan>  tb_alu</text>
+<text x="76" y="157" class="t"><tspan class="ok">✔</tspan>  tb_control_unit</text>
+<text x="76" y="179" class="t"><tspan class="ok">✔</tspan>  tb_core</text>
+<text x="76" y="201" class="t"><tspan class="ok">✔</tspan>  tb_data_memory</text>
+<rect x="48" y="208" width="300" height="22" fill="#37373d"/>
+<text x="76" y="223" class="t"><tspan class="bad">✖</tspan>  tb_decoder   <tspan class="s bad">FAIL</tspan></text>
+<text x="76" y="245" class="t"><tspan class="bad">✖</tspan>  tb_execution   <tspan class="s bad">COMPILE</tspan></text>
+<text x="76" y="267" class="t"><tspan class="ok">✔</tspan>  tb_instruction_fetch</text>
+<text x="76" y="289" class="t"><tspan class="ok">✔</tspan>  tb_register_file</text>
+<rect x="48" y="296" width="300" height="22" fill="#2a2d2e"/>
+<text x="76" y="311" class="t"><tspan class="mu">○</tspan>  tb_write_back</text>
+<text x="296" y="312" class="t" font-size="13">▷</text>
+<text x="318" y="312" class="t" font-size="13">📄</text>
+<text x="76" y="333" class="t"><tspan class="ok">✔</tspan>  tb_program   <tspan class="s mu">app ativo: leds</tspan></text>
+<text x="76" y="355" class="t"><tspan class="ok">✔</tspan>  tb_autoteste   <tspan class="s mu">autoteste_perifericos</tspan></text>
+<text x="76" y="377" class="t"><tspan class="bad">✖</tspan>  tb_netlist_program   <tspan class="s bad">SIM</tspan></text>
+
+<rect x="348" y="30" width="952" height="35" fill="#252526"/>
+<rect x="348" y="30" width="150" height="35" fill="#1e1e1e"/>
+<rect x="348" y="30" width="150" height="2" fill="#3794ff"/>
+<text x="366" y="52" class="t w">decoder.sv</text>
+<text x="370" y="376" class="mono mu">41</text><text x="410" y="376" class="mono">  always_comb begin</text>
+<text x="370" y="396" class="mono mu">42</text><text x="410" y="396" class="mono">    unique case (opcode)</text>
+<text x="370" y="416" class="mono mu">43</text><text x="410" y="416" class="mono">      OP_REG: alu_op = decode_reg(funct3, funct7);</text>
+<text x="370" y="436" class="mono mu">44</text><text x="410" y="436" class="mono">      OP_IMM: alu_op = decode_imm(funct3, funct7);</text>
+
+<rect x="520" y="40" width="620" height="300" rx="6" class="box"/>
+<rect x="532" y="52" width="596" height="28" rx="2" fill="#3c3c3c" stroke="#3794ff"/>
+<text x="542" y="71" class="t w">explore</text>
+<text x="1060" y="71" class="t s mu">⇅ WNS  ⧩</text>
+<text x="540" y="100" class="t s mu">synth.ps1</text><text x="1120" y="100" class="t s mu" text-anchor="end">4 de 48</text>
+<rect x="526" y="106" width="608" height="26" fill="#04395e"/>
+<text x="540" y="124" class="t w">◉  <tspan class="b">explore</tspan>_1209   <tspan class="s mu">WNS +0,41 · 104 MHz · selftest · 09/12</tspan></text>
+<text x="1100" y="124" class="t" font-size="12">📌</text>
+<text x="540" y="150" class="t">○  <tspan class="b">explore</tspan>_1207   <tspan class="s mu">WNS +0,36 · 103 MHz · selftest · 07/12</tspan></text>
+<text x="540" y="176" class="t">○  <tspan class="b">explore</tspan>_max_1203   <tspan class="s mu">WNS +0,40 · 104 MHz · leds · 03/12</tspan></text>
+<text x="540" y="202" class="t">○  <tspan class="b">explore</tspan>_1128   <tspan class="s wa">não serve para troca</tspan></text>
+<text x="540" y="230" class="t s mu">GUI (runs do Vivado)</text><text x="1120" y="230" class="t s mu" text-anchor="end">1 de 15</text>
+<text x="540" y="256" class="t">○  impl_9   <tspan class="s mu">Performance_<tspan class="b">Explore</tspan> · WNS +0,31 · 09/12</tspan></text>
+<rect x="526" y="300" width="608" height="1" fill="#454545"/>
+<text x="540" y="322" class="t s mu">Enter usa a base · 📌 fixa/desafixa · 📄 abre o resumo</text>
+
+<rect x="348" y="560" width="952" height="276" fill="#1e1e1e"/>
+<rect x="348" y="560" width="952" height="1" fill="#3c3c3c"/>
+<text x="366" y="582" class="t s mu">PROBLEMAS      SAÍDA      TERMINAL      <tspan class="w">RESULTADOS DOS TESTES</tspan></text>
+<rect x="572" y="588" width="150" height="1" fill="#ffffff"/>
+<text x="366" y="616" class="t"><tspan class="bad">✖</tspan> tb_decoder: FAIL</text>
+<text x="366" y="644" class="mono mu">----------------------------------------------------------------</text>
+<text x="366" y="662" class="mono w">&gt; powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_tb.ps1 tb_decoder</text>
+<text x="366" y="680" class="mono mu">----------------------------------------------------------------</text>
+<text x="366" y="712" class="mono">tb_decoder             <tspan class="bad">FAIL</tspan></text>
+<text x="366" y="730" class="mono bad">    [FAIL] (linhas do teste que falhou, até 15)</text>
+<text x="366" y="748" class="mono">    log: D:\...\build\sim\tb_decoder\simulate.txt</text>
+<text x="366" y="782" class="mono">0/1 testbenches passaram</text>
+<text x="366" y="812" class="t ac">📄 Abrir simulate.txt</text>
+
+<rect x="0" y="836" width="1300" height="24" class="sbc"/>
+<rect x="0" y="852" width="1300" height="8" class="sbc"/>
+<text x="60" y="853" class="t w s">⚙ processador_riscV</text>
+<text x="212" y="853" class="t w s">App: leds ✔</text>
+<text x="302" y="853" class="t w s">Modo: Simulação</text>
+<text x="412" y="853" class="t w" font-size="14">▷</text>
+<text x="440" y="853" class="t w s">🔨</text>
+<text x="494" y="853" class="t w s">Base: explore_1209 · WNS +0,41 ns ✓</text>
+<text x="722" y="853" class="t w s">✔ Placa: ok</text>
+<text x="964" y="853" class="t w s">✖ run_tb tb_decoder · 0:42</text>
+
+<rect x="4" y="188" width="40" height="44" rx="6" class="an"/>
+<rect x="244" y="36" width="100" height="24" rx="6" class="an"/>
+<rect x="52" y="61" width="292" height="30" rx="6" class="an"/>
+<rect x="288" y="295" width="56" height="24" rx="6" class="an"/>
+<rect x="52" y="207" width="270" height="48" rx="6" class="an"/>
+<rect x="514" y="34" width="632" height="312" rx="8" class="an"/>
+<rect x="352" y="596" width="944" height="226" rx="6" class="an"/>
+<rect x="52" y="320" width="292" height="64" rx="6" class="an"/>
+
+<g><circle cx="-18" cy="210" r="13" class="nc"/><text x="-18" y="215" class="nt">14</text></g>
+<g><circle cx="226" cy="48" r="13" class="nc"/><text x="226" y="53" class="nt">15</text></g>
+<g><circle cx="320" cy="76" r="13" class="nc"/><text x="320" y="81" class="nt">16</text></g>
+<g><circle cx="268" cy="307" r="13" class="nc"/><text x="268" y="312" class="nt">17</text></g>
+<g><circle cx="300" cy="231" r="13" class="nc"/><text x="300" y="236" class="nt">18</text></g>
+<g><circle cx="1160" cy="46" r="13" class="nc"/><text x="1160" y="51" class="nt">19</text></g>
+<g><circle cx="1290" cy="610" r="13" class="nc"/><text x="1290" y="615" class="nt">20</text></g>
+<g><circle cx="320" cy="352" r="13" class="nc"/><text x="320" y="357" class="nt">27</text></g>
+</g>
+
+<g transform="translate(1370,1020)">
+<rect x="0" y="0" width="440" height="540" rx="10" fill="#ffffff" stroke="#dddddd"/>
+<text x="20" y="34" class="h2">O que cada marcação faz</text>
+<g transform="translate(20,60)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">14</text>
+<text x="36" y="10" class="lt">Aba Testing do VS Code</text>
+<text x="36" y="30" class="ld">Lista do run_tb.ps1 -List; roda só sob demanda.</text></g>
+<g transform="translate(20,118)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">15</text>
+<text x="36" y="10" class="lt">Rodar todos · atualizar · parar</text>
+<text x="36" y="30" class="ld">⏹ cancela (mata a árvore de processos).</text></g>
+<g transform="translate(20,176)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">16</text>
+<text x="36" y="10" class="lt">Filtro</text>
+<text x="36" y="30" class="ld">Por nome ou só os que falharam (@failed).</text></g>
+<g transform="translate(20,234)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">17</text>
+<text x="36" y="10" class="lt">Rodar um testbench</text>
+<text x="36" y="30" class="ld">▷ ao passar o mouse; 📄 abre o log dele.</text></g>
+<g transform="translate(20,292)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">18</text>
+<text x="36" y="10" class="lt">Falhou</text>
+<text x="36" y="30" class="ld">Status do script: FAIL, BUILD, COMPILE, ELAB, SIM.</text>
+<text x="36" y="48" class="ld">Clique mostra o detalhe (20).</text></g>
+<g transform="translate(20,368)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">27</text>
+<text x="36" y="10" class="lt">Testbenches que rodam um programa</text>
+<text x="36" y="30" class="ld">tb_program e tb_netlist_program usam o app ativo</text>
+<text x="36" y="48" class="ld">tb_autoteste usa sempre autoteste_perifericos.</text></g>
+<g transform="translate(20,444)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">19</text>
+<text x="36" y="10" class="lt">Busca rápida de bases (ou de apps)</text>
+<text x="36" y="30" class="ld">Pela lupa da árvore ou pelo item Base: da barra.</text></g>
+<g transform="translate(20,494)"><circle cx="13" cy="10" r="13" class="nc"/><text x="13" y="15" class="nt">20</text>
+<text x="36" y="10" class="lt">Resultado do testbench</text>
+<text x="36" y="30" class="ld">Comando, linhas [FAIL] e link para o simulate.txt.</text></g>
+</g>
+
+<!-- ===================== TELA 3 ===================== -->
+<text x="40" y="1940" class="h2">Tela 3: avisos, estados e fluxos que não aparecem nas telas 1 e 2</text>
+
+<!-- 21 primeira abertura -->
+<g transform="translate(40,1990)">
+<circle cx="13" cy="-18" r="13" class="nc"/><text x="13" y="-13" class="nt">21</text>
+<text x="34" y="-12" class="lt">Primeira abertura: escolher projeto e pasta dos apps (T)</text>
+<rect x="0" y="0" width="570" height="300" rx="8" fill="#1e1e1e"/>
+<rect x="20" y="16" width="530" height="150" rx="4" class="box"/>
+<text x="34" y="38" class="t w">Configurar projeto RISC-V (1/2): projeto do Vivado</text>
+<rect x="30" y="48" width="510" height="26" rx="2" fill="#3c3c3c" stroke="#3794ff"/>
+<text x="40" y="66" class="t">vivado/processador_riscV.xpr</text>
+<rect x="26" y="82" width="518" height="26" fill="#04395e"/>
+<text x="40" y="100" class="t w">◉  vivado/processador_riscV.xpr   <tspan class="s mu">único .xpr encontrado</tspan></text>
+<text x="40" y="126" class="t">📂 Escolher outro arquivo…</text>
+<text x="40" y="154" class="t s mu">Enter confirma · Esc deixa para depois</text>
+<rect x="20" y="180" width="530" height="100" rx="4" class="box"/>
+<text x="34" y="202" class="t w">Configurar projeto RISC-V (2/2): pasta dos apps</text>
+<rect x="26" y="212" width="518" height="26" fill="#04395e"/>
+<text x="40" y="230" class="t w">◉  software/apps/   <tspan class="s mu">sugerida · 6 apps</tspan></text>
+<text x="40" y="262" class="t">📂 Escolher outra pasta…</text>
+<text x="0" y="324" class="ld">Só na primeira vez; sugestões vêm das pastas do processador.json.</text>
+<text x="0" y="342" class="ld">Para mudar depois: ⚙ na barra (13), comando "Configurar projeto" ou Configurações.</text>
+</g>
+
+<!-- 22 contrato e ferramenta -->
+<g transform="translate(635,1990)">
+<circle cx="13" cy="-18" r="13" class="nc"/><text x="13" y="-13" class="nt">22</text>
+<text x="34" y="-12" class="lt">Versão dos scripts (V) e ferramenta ausente (H)</text>
+<rect x="0" y="0" width="570" height="300" rx="8" fill="#1e1e1e"/>
+<rect x="20" y="16" width="530" height="84" rx="4" class="box"/>
+<text x="36" y="40" class="t"><tspan class="bad">⛔</tspan>  processador.json pede o contrato 2.0.0; esta extensão</text>
+<text x="58" y="58" class="t">entende 1.x. As ações ficam bloqueadas.</text>
+<rect x="420" y="68" width="116" height="22" rx="2" class="btn"/><text x="478" y="83" class="t w s" text-anchor="middle">Como atualizar</text>
+<rect x="20" y="110" width="530" height="84" rx="4" class="box"/>
+<text x="36" y="134" class="t"><tspan class="wa">⚠</tspan>  Vivado não encontrado em</text>
+<text x="58" y="152" class="t">D:\ProgramFiles\AMDVitis\2025.2\Vivado\bin. O job não rodou.</text>
+<rect x="390" y="162" width="146" height="22" rx="2" class="btn"/><text x="463" y="177" class="t w s" text-anchor="middle">Abrir configurações</text>
+<rect x="20" y="206" width="530" height="76" rx="4" fill="#252526" stroke="#454545" stroke-dasharray="4 3"/>
+<text x="36" y="230" class="t mu">➕ Nova base com .bit   (desativado)</text>
+<text x="36" y="250" class="t">Precisa dos scripts 1.2.0 ou mais novos (hoje: 1.0.0).</text>
+<text x="36" y="270" class="t s mu">dica ao passar o mouse num recurso desativado</text>
+<text x="0" y="324" class="ld">Contrato: campo do processador.json. MAIOR diferente bloqueia; MENOR antiga desativa só o recurso.</text>
+<text x="0" y="342" class="ld">Ferramenta: antes de cada job, só a que ele usa (gcc ou Vivado).</text>
+</g>
+
+<!-- 23 nao cabe -->
+<g transform="translate(1230,1990)">
+<circle cx="13" cy="-18" r="13" class="nc"/><text x="13" y="-13" class="nt">23</text>
+<text x="34" y="-12" class="lt">Ocupação e programa que não cabe (F, G)</text>
+<rect x="0" y="0" width="570" height="300" rx="8" fill="#1e1e1e"/>
+<rect x="20" y="16" width="530" height="84" rx="4" class="box"/>
+<text x="36" y="40" class="t"><tspan class="bad">✖</tspan>  autoteste_placa não cabe na IMEM: código 5000 B de 4096 B.</text>
+<text x="58" y="58" class="t s mu">mensagem lida do Write-Error do build_sw.ps1</text>
+<rect x="456" y="68" width="80" height="22" rx="2" class="btn2"/><text x="496" y="83" class="t w s" text-anchor="middle">Ver saída</text>
+<rect x="20" y="110" width="530" height="176" rx="4" class="box"/>
+<rect x="30" y="120" width="510" height="26" rx="2" fill="#3c3c3c" stroke="#3794ff"/>
+<text x="40" y="138" class="t mu">App ativo: digite para filtrar</text>
+<rect x="26" y="152" width="518" height="24" fill="#04395e"/>
+<text x="40" y="169" class="t w"><tspan class="ok">✔</tspan>  leds   <tspan class="s mu">IMEM 30% · DMEM 41%</tspan></text>
+<text x="40" y="193" class="t"><tspan class="ok">✔</tspan>  selftest   <tspan class="s wa">IMEM 92% ⚠</tspan><tspan class="s mu"> · DMEM 55%</tspan></text>
+<text x="40" y="215" class="t"><tspan class="ok">✔</tspan>  calculadora   <tspan class="s mu">IMEM 48% · DMEM 37%</tspan></text>
+<text x="40" y="237" class="t"><tspan class="bad">✖</tspan>  autoteste_placa   <tspan class="s bad">não cabe: 5000 B de 4096 B</tspan></text>
+<text x="40" y="259" class="t"><tspan class="mu">○</tspan>  asm_exemplo   <tspan class="s mu">não compilado nesta sessão</tspan></text>
+<text x="40" y="279" class="t s mu">… mais 1</text>
+<text x="0" y="324" class="ld">O limite fica no build_sw.ps1; a extensão só mostra a ocupação e a mensagem.</text>
+<text x="0" y="342" class="ld">Aviso amarelo a partir de ~90%. É a mesma lista do item App: da barra.</text>
+</g>
+
+<!-- 24 antes de gravar -->
+<g transform="translate(40,2410)">
+<circle cx="13" cy="-18" r="13" class="nc"/><text x="13" y="-13" class="nt">24</text>
+<text x="34" y="-12" class="lt">Placa e avisos antes de gravar (U, I)</text>
+<rect x="0" y="0" width="570" height="300" rx="8" fill="#1e1e1e"/>
+<rect x="20" y="16" width="120" height="22" class="sbc"/><text x="80" y="31" class="t w s" text-anchor="middle">🔌 Placa: ligada</text>
+<rect x="148" y="16" width="100" height="22" class="sbc"/><text x="198" y="31" class="t w s" text-anchor="middle">✔ Placa: ok</text>
+<rect x="256" y="16" width="134" height="22" class="sbc"/><text x="323" y="31" class="t w s" text-anchor="middle">⊘ Placa: desligada</text>
+<rect x="398" y="16" width="152" height="22" class="sbc"/><text x="474" y="31" class="t w s" text-anchor="middle">⟳ Placa: verificando…</text>
+<text x="20" y="60" class="t s mu">ligada = achou no USB (F4) · ok = o -Detect confirmou · clique roda o -Detect</text>
+<rect x="20" y="76" width="530" height="96" rx="4" class="box"/>
+<text x="36" y="102" class="t w">Placa não encontrada no USB. Gravar mesmo assim?</text>
+<text x="36" y="122" class="t s mu">a gravação abriria o Vivado só para falhar</text>
+<rect x="356" y="138" width="80" height="24" rx="2" class="btn2"/><text x="396" y="155" class="t w s" text-anchor="middle">Gravar</text>
+<rect x="444" y="138" width="92" height="24" rx="2" class="btn"/><text x="490" y="155" class="t w s" text-anchor="middle">Cancelar</text>
+<rect x="20" y="184" width="530" height="100" rx="4" class="box"/>
+<text x="36" y="210" class="t w">O .bit de leds (13:51) é mais velho que os .mem (14:02).</text>
+<text x="36" y="230" class="t s mu">o programa mudou depois do último bitstream</text>
+<rect x="310" y="248" width="110" height="24" rx="2" class="btn"/><text x="365" y="265" class="t w s" text-anchor="middle">Gerar de novo</text>
+<rect x="428" y="248" width="108" height="24" rx="2" class="btn2"/><text x="482" y="265" class="t w s" text-anchor="middle">Gravar assim</text>
+<text x="0" y="324" class="ld">Os avisos só aparecem quando há problema. Na ação composta (▷ no modo Placa),</text>
+<text x="0" y="342" class="ld">se a troca falhar a gravação não roda.</text>
+</g>
+
+<!-- 25 indicador -->
+<g transform="translate(635,2410)">
+<circle cx="13" cy="-18" r="13" class="nc"/><text x="13" y="-13" class="nt">25</text>
+<text x="34" y="-12" class="lt">Indicador de atividade: estados e menu (X, Y, fila)</text>
+<rect x="0" y="0" width="570" height="300" rx="8" fill="#1e1e1e"/>
+<rect x="20" y="16" width="300" height="24" class="sbc"/><text x="30" y="33" class="t w s">⟳ synth nova_1210 · route · 4:12 / ~7 min</text>
+<rect x="20" y="52" width="300" height="24" class="sbc"/><text x="30" y="69" class="t w s">⟳ synth nova_1210 · place · 2:05 · terminal</text>
+<rect x="20" y="88" width="300" height="24" fill="#a37400"/><text x="30" y="105" class="t w s">⚠ synth nova_1210 · sem atividade há 3:40</text>
+<rect x="20" y="124" width="300" height="24" fill="#a1260d"/><text x="30" y="141" class="t w s">✖ synth nova_1210 interrompido</text>
+<rect x="20" y="160" width="300" height="24" class="sbc"/><text x="30" y="177" class="t w s">⏳ trocar leds · na fila (Vivado ocupado)</text>
+<rect x="20" y="196" width="300" height="24" class="sbc"/><text x="30" y="213" class="t w s">⟳ 2 jobs</text>
+<text x="20" y="246" class="t s mu">tooltip: script, argumentos, quem iniciou, PID, início,</text>
+<text x="20" y="264" class="t s mu">etapa e a última linha do vivado.log com horário</text>
+<rect x="340" y="16" width="210" height="112" rx="4" class="box"/>
+<text x="352" y="38" class="t s mu">clique no indicador</text>
+<text x="352" y="62" class="t">📜 Ver log ao vivo</text>
+<text x="352" y="86" class="t">▤ Ver saída</text>
+<rect x="346" y="94" width="198" height="1" fill="#454545"/>
+<text x="352" y="116" class="t bad">⏹ Cancelar…</text>
+<text x="0" y="324" class="ld">Etapa lida do vivado.log; estimativa = duração da última vez. "Sem atividade" só avisa.</text>
+<text x="0" y="342" class="ld">Um Vivado por vez: o próximo espera na fila. "· terminal" depende da mudança 6 (F4).</text>
+</g>
+
+<!-- 26 nova base -->
+<g transform="translate(1230,2410)">
+<circle cx="13" cy="-18" r="13" class="nc"/><text x="13" y="-13" class="nt">26</text>
+<text x="34" y="-12" class="lt">Nova base com presets (➕ em Bases, F5)</text>
+<rect x="0" y="0" width="570" height="300" rx="8" fill="#1e1e1e"/>
+<rect x="20" y="16" width="530" height="166" rx="4" class="box"/>
+<text x="34" y="38" class="t w">Nova base (1/3): preset</text>
+<text x="40" y="64" class="t">Padrão</text>
+<text x="40" y="86" class="t">Padrão + phys_opt   <tspan class="s mu">-PhysOpt</tspan></text>
+<rect x="26" y="94" width="518" height="24" fill="#04395e"/>
+<text x="40" y="111" class="t w">Explore   <tspan class="s mu">-PlaceDirective Explore -RouteDirective Explore -PhysOpt</tspan></text>
+<text x="40" y="136" class="t">Esforço máximo   <tspan class="s mu">-MaxEffort</tspan></text>
+<text x="40" y="158" class="t">Personalizado…   <tspan class="s mu">escolher cada diretiva</tspan></text>
+<rect x="20" y="192" width="530" height="92" rx="4" class="box"/>
+<text x="34" y="214" class="t w">Nova base (2/3): tag   <tspan class="t mu">explore_1210</tspan></text>
+<text x="34" y="242" class="t w">Nova base (3/3): gerar o .bit junto?   <tspan class="t mu">Sim / Não</tspan></text>
+<text x="34" y="270" class="t s mu">programa da síntese: app ativo (leds) · roda em segundo plano</text>
+<text x="0" y="324" class="ld">Andamento no indicador (25); ao terminar, entra em Recentes e na comparação.</text>
+<text x="0" y="342" class="ld">".bit junto" depende das mudanças 1 e 2 nos scripts.</text>
+</g>
+
+<text x="40" y="2775" class="ld">Valores, tags e mensagens de erro são ilustrativos; nomes de apps, testbenches, formatos de saída e limites (IMEM 4096 B, DMEM 1024 B) seguem o FLUXO_PROCESSADOR.md.</text>
+</svg>

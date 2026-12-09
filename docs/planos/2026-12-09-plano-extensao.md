@@ -1,12 +1,13 @@
 # Plano da extensão do VS Code para o processador RISC-V
 
-Data: 2026-12-09 · Status: **rascunho para aprovação** · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md)
+Data: 2026-12-09 · Status: **decisões fechadas; próximo passo F0** · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
 
 ## Objetivo e critério de pronto
 
 Parar de digitar comandos para o trabalho do dia a dia com o processador: levar um programa até a
 placa, simular um programa e rodar os testbenches do RTL. Escolher a rota de implementação (base do
-`synth.ps1` ou `impl_N` da GUI) na hora de gerar o bitstream, e comparar as bases.
+`synth.ps1` ou `impl_N` da GUI) na hora de gerar o bitstream, e comparar as bases. Saber a qualquer
+momento o que está rodando, em que etapa, e se travou, mesmo quando o script foi chamado pelo terminal.
 
 **Pronto quando** (por fase, ver abaixo) as ações da fase funcionam no Extension Development Host com o
 repositório real, os parsers passam nos testes com saídas reais e o `.vsix` instala e roda no VS Code
@@ -14,35 +15,93 @@ normal.
 
 ## Decisões (dúvida → escolha → motivo)
 
+As letras entre parênteses são as ideias do [comparativo](2026-12-09-comparativo-extensoes.md), onde
+estão os detalhes.
+
 | Dúvida | Escolha | Motivo |
 | :-- | :-- | :-- |
 | Projeto separado ou dentro do processador | Separado (`D:\valuc\tcc\riscv-vscode`, git próprio) | Ecossistema Node/TS não polui o repositório do RTL (público) |
 | Onde fica a lógica | Nos scripts `.ps1` do processador; a extensão só descobre, chama e mostra | Um só lugar para o fluxo: terminal, Claude e extensão fazem igual |
 | Ações a um clique | Programa → placa, simular programa, testbenches do RTL | Escolha do usuário (09/12) |
-| Interface | **Híbrida**: árvores no painel lateral para escolher/disparar; painel web (webview) para resultados e comparação | Escolha do usuário (09/12) |
+| Interface | **Híbrida**: barra de status e árvores no painel lateral para escolher/disparar; painel web (webview) para resultados e comparação | Escolha do usuário (09/12) |
 | Rota de implementação | **As duas**: bases do `synth.ps1` (presets de diretivas) e `impl_N` da GUI | Escolha do usuário (09/12) |
 | Extras | Síntese + `.bit` num passo; comparar bases | Escolha do usuário (09/12). Fora: gravar na flash, TCC |
 | Rascunho de 09/12 (`src/*.ts`, 969 linhas, sem revisão) | Guardado como referência; aproveitar trechos só depois de revisados | Escolha do usuário (09/12) |
 | `synth.ps1 -Bitstream` salva o checkpoint? | Sim: `-Bitstream` implica `-SaveDcp` | A base nova também serve para trocas de programa depois (usuário, 09/12) |
 | Testbenches rodam ao salvar um `.sv`? | Não: só sob demanda | O VS Code do usuário salva automaticamente; rodar ao salvar falharia no meio das edições (usuário, 09/12) |
+| Projeto do Vivado e pasta dos apps | Escolhidos na primeira abertura (sugere o único `.xpr` e `software/apps/`), guardados no `.vscode/settings.json` do processador e editáveis pela barra de status, por comando e pelas Configurações; os scripts passam a aceitar esses caminhos (T) | Facilitar reestruturar as pastas no futuro (usuário, 09/12) |
+| Qual app as ações usam | **App ativo**, escolhido num seletor na barra de status; a lista acompanha `software/apps/` sozinha (A). Não muda ao abrir um arquivo (B recusada) | Um clique por ação sem escolher o app toda vez (usuário, 09/12) |
+| Simular ou gravar | **Modo** (Simulação / Placa) + botão ▷ na barra de status (C) | Usuário, 09/12 |
+| Testbenches | Na **aba Testing** do VS Code (`TestController`), no lugar de uma árvore própria (E) | Ícones PASS/FAIL, "rodar todos" e filtros prontos (usuário, 09/12) |
+| Testbenches que rodam um programa | `tb_program` e `tb_netlist_program` usam o **app ativo** (`-App <app ativo>`), o mesmo do botão Simular; o item mostra "app ativo: <app>". `tb_autoteste` usa sempre `autoteste_perifericos` (regra do script) | Usuário, 09/12 |
+| Programa que não cabe na memória | O limite continua no `build_sw.ps1`, que já bloqueia; a extensão mostra a ocupação de IMEM/DMEM por app e uma mensagem clara quando não cabe (G) | Usuário, 09/12 |
+| Ferramentas ausentes | Sem comando "Verificar ambiente": antes de cada job, conferir só a ferramenta que ele usa (H) | Verificar só o que tem demanda (usuário, 09/12) |
+| Placa conectada | Indicador na barra em dois níveis: rápido pelo USB (frequente) e completo pelo JTAG (`-Detect`, só ao clicar e antes de gravar) (U) | Usuário, 09/12 |
+| Scripts desatualizados | **Versão do contrato** (SemVer) no campo `contrato` do descritor `processador.json`; a extensão bloqueia ou desativa recursos conforme a versão. **Não** atualiza scripts sozinha (V) | Não sobrescrever o repositório do processador (usuário, 09/12) |
+| Identidade do processador | **Descritor `processador.json`** na raiz do processador, no lugar do `VERSAO_CONTRATO`: nome, descrição, versão do contrato, módulo top, memórias (tamanho e arquivo `.mem` de cada uma) e pastas padrão. Lido pelos scripts e pela extensão; a extensão **só lê**. Aparece no item `⚙` da barra (nome; tooltip com o resto) e numa seção **Processador** no topo do painel, recolhida por padrão, com "Abrir descritor". As pastas do descritor são as sugestões da primeira abertura (T) | Um lugar só para o que hoje está espalhado, e a extensão funciona com outro processador que tenha o próprio descritor (usuário, 09/12) |
+| O que está rodando | **Indicador de atividade**: script, etapa (lida do `vivado.log`), tempo decorrido com estimativa, aviso "sem atividade" e "interrompido"; inclui jobs rodados pelo terminal (X, Y) | Saber se travou; os scripts do Vivado não imprimem nada durante a execução (usuário, 09/12) |
+| Comando no output channel | Mostrado no início de cada job, entre linhas de separação (K) | Usuário, 09/12 |
+| Muitas bases (48 do `synth.ps1` + 15 `impl_N` em 09/12) | Árvore Bases curta: **em uso**, **fixadas** (o usuário fixa/desafixa; salvas por workspace) e **recentes** (3 a 5, juntando as duas fontes), mais "Todas as bases (N)…". A lista completa fica numa **busca** (QuickPick): separada por fonte, com WNS, Fmax e data, filtra também pela descrição (ex.: diretiva), ordena por data ou WNS e esconde as que não servem para troca. A mesma busca abre pela lupa da árvore e pelo item `Base:` da barra. O painel web de comparação ganha busca e filtros | Lista plana de ~60 itens fica ruim de escolher (usuário, 09/12) |
+| Muitos programas | Árvore Programas sem grupos: app ativo + os **4 últimos usados** e "Todos os programas (N)…"; os demais ficam na **busca** (a mesma do seletor `App:` da barra) | A lista de apps vai crescer (usuário, 09/12) |
+| Onde ficam os botões | Compilar · Simular · Gravar no **título da árvore Programas** (agem no app ativo) e **ao passar o mouse** em cada app (agem naquele app, sem trocar o ativo); ações raras no clique direito; 🔨 ao lado do ▷ na barra; testbenches na aba Testing. Desenho: [`2026-12-09-esboco-interface.svg`](2026-12-09-esboco-interface.svg) | Ações principais sempre visíveis (usuário, 09/12) |
+| Comparação e último job | **Duas abas separadas** do editor (webviews): "Comparação de bases" (abre pelo ▦ de Bases ou por comando; reaproveita a aba se já aberta) e "Último job" (abre por "Ver resultado" na notificação do fim do job ou clicando no indicador já parado). A Saída abre sozinha embaixo quando um job começa | Não misturar resultado de testbench com a tabela de bases (usuário, 09/12) |
+| Tamanho das memórias (IMEM/DMEM) | **A extensão não guarda nenhum tamanho**: lê do descritor (`memorias`, quando existir) e, para cada build, o total da IMEM (`/ 4096 B`) e da DMEM (`pilha a partir de 0x400`) da linha de saída do `build_sw`; mostra no tooltip do `⚙` e na seção Processador. **Não** vira configuração da extensão (ficaria diferente do hardware). No processador, os tamanhos passam a ter **uma fonte só**, o descritor (mudança 7) | O usuário pode mudar as memórias; hoje o valor está repetido em 5 lugares (usuário, 09/12) |
+| Recusadas no comparativo | Botões no título do editor (D), pasta própria de logs (L), criar app por modelo (M), formas de onda (N), mapa de memória (O), GDB (P), suporte HDL próprio (Q), acesso remoto (R), salvar antes de rodar (S), repetir última ação (W) | Usuário, 09/12 |
 
 ## Arquitetura
 
 ```text
-extension.ts          ativação (workspace tem scripts/run_tb.ps1 + vivado/*.xpr), registra tudo
-├── descoberta.ts     lê pastas: apps, testbenches (run_tb -List), bases (build/synth/*/dcp), impl_N (.runs)
-├── jobs.ts           fila: 1 job Vivado por vez + jobs leves em paralelo; spawn powershell; cancelar = taskkill /T /F
+extension.ts          ativação (qualquer .xpr ou scripts/run_tb.ps1 no workspace), registra tudo
+├── config.ts         projeto Vivado, pasta de apps, caminhos de ferramentas; primeira abertura e edição (T);
+│                     confere a ferramenta de cada job antes de rodar (H)
+├── descritor.ts      lê processador.json (watcher); versão do contrato: bloqueia (MAIOR) ou desativa
+│                     recursos (MENOR) (V); nome, memórias e pastas para a barra, a seção Processador e T
+├── descoberta.ts     apps (watcher na pasta de apps), bases (build/synth/*/dcp), impl_N (<nome>.runs do .xpr),
+│                     testbenches (run_tb -List)
+├── jobs.ts           fila: 1 job Vivado por vez + jobs leves em paralelo; spawn powershell; cancelar = taskkill /T /F;
+│                     comando entre separadores (K); duração por script para a estimativa (X)
+├── execucoes.ts      acompanha cada job: vivado.log ao vivo, etapa, "sem atividade", PID vivo; jobs do terminal
+│                     por build/execucoes/*.json (Y)
+├── placa.ts          nível rápido (USB, periódico) e completo (-Detect, sob demanda) (U)
 ├── parse.ts          funções puras: linha/arquivo -> objeto (regex do FLUXO); testadas com saídas reais
-├── arvores.ts        TreeViews: Programas, Testbenches, Bases, Placa
-├── painel/           webview: Resultados (último job), Bases (comparação), detalhe de uma base
-└── statusbar.ts      base selecionada (WNS/Fmax) + job em andamento (clique = cancelar)
+├── arvores.ts        TreeViews: Processador (recolhida), Programas (app ativo + 4 últimos, ícone do build, ocupação), Bases (em uso,
+│                     fixadas, recentes), Placa; item "Todos/Todas…" abre a busca
+├── busca.ts          QuickPicks de apps e de bases (filtro, ordem, fixar), usados pela árvore e pela barra
+├── testes.ts         TestController: testbenches na aba Testing (E)
+├── painel/           webviews em abas separadas: "Último job" e "Comparação de bases"; detalhe de uma base
+└── statusbar.ts      itens da barra de status (abaixo)
 ```
+
+**Barra de status**, da esquerda para a direita:
+
+| Item | Mostra | Clique |
+| :-- | :-- | :-- |
+| `⚙ processador_riscV` | Projeto Vivado configurado; tooltip com a pasta de apps e a versão do contrato | Menu: trocar projeto, trocar pasta dos apps, abrir configurações (T) |
+| `App: leds ✔` | App ativo e o estado do último build; tooltip com a ocupação (`IMEM 30% · DMEM 41%`) | Seletor com todos os apps, cada um com ícone e ocupação (A, F, G) |
+| `Modo: Simulação` | Simulação ou Placa | Alterna (C) |
+| `▷` | — | Simulação: `run_tb.ps1 tb_program -App <app>`; Placa: ação composta com a base selecionada (C) |
+| `🔨` | — | Compila o app ativo (`software\build_sw.ps1 <app>`) |
+| `Base: <tag> · WNS/Fmax` | Base selecionada | Seletor de bases (J) |
+| `Placa: ligada / ok / desligada / verificando…` | Estado da placa; tooltip com a hora da última conferência | Roda o `-Detect` (U) |
+| `synth · route_design · 4:12 / ~7 min` | Job em andamento (ou `2 jobs`), `· terminal` se veio de fora, `⚠ sem atividade há 3:40`, `interrompido` | Menu: ver log ao vivo, ver saída, cancelar (confirma para jobs do terminal) (X, Y) |
 
 - **Rota escolhida = "base selecionada"**: um item único (tag do `synth.ps1` ou `impl_N`), salvo por
   workspace, usado por "Gerar bitstream" e pela ação composta. Trocar pela árvore Bases ou pela barra
   de status.
 - **Ação composta "Programa → placa"**: `trocar_programa.ps1 <app> -Base|-Run <base>` → `programar_placa.ps1 <app>`.
-  A compilação já acontece dentro do `trocar_programa.ps1`. Para antes do `programar` se a troca falhar.
+  A compilação já acontece dentro do `trocar_programa.ps1`, e o `build_sw` dela já recusa programa que
+  não cabe. Para antes do `programar` se a troca falhar. Antes de gravar: avisa se o `.bit` é mais velho
+  que os `.mem` do app (I) e se a placa não aparece no USB (U).
+- **Ambiente dos scripts**: além de `VIVADO_BIN`, `RISCV_GCC_BIN` e `TEXLIVE_BIN`, a extensão repassa a
+  pasta de runs e a pasta de apps configuradas (nomes das variáveis definidos no processador, mudança 3).
+- **Indicador de atividade (Y)**: para jobs da extensão, ela já sabe a pasta de saída e lê o
+  `vivado.log` enquanto cresce. Para jobs do terminal, lê `build/execucoes/<script>-<pid>.json` (mudança 6)
+  com watcher, sem consultar processos em laço. A fila também respeita um Vivado rodando pelo terminal.
+  Etapas tiradas das linhas padrão do Vivado (`Starting synth_design`, `Starting Placer Task`,
+  `Starting Routing Task`, `write_bitstream`) e das `PLACA:`/`TROCA:` dos Tcl; limite de "sem
+  atividade" configurável (padrão 3 min); só avisa, nunca mata sozinho.
+- **Output channel**: cada job começa com uma linha em branco, `-----`, `> <comando completo>`, `-----` e
+  outra linha em branco (K).
 - **Problem matchers** do gcc e do xvlog (regex no FLUXO §3 e §4) declarados no `package.json`.
 - **Webview**: HTML simples sem framework, com `postMessage` para pedir ações à extensão. Tabela de bases
   (do `historico.csv` + `resumo.txt` de cada tag + timing das `impl_N`), ordenável, com marcação da base
@@ -51,32 +110,79 @@ extension.ts          ativação (workspace tem scripts/run_tb.ps1 + vivado/*.xp
 ## Mudanças necessárias nos scripts do processador
 
 Feitas **no repositório do processador** (com o `CLAUDE.md` e o `fazer-commit` de lá), antes da fase que
-as usa, e documentadas no FLUXO:
+as usa, e documentadas no FLUXO. Cada uma sobe a versão do contrato (campo `contrato` do descritor,
+mudança 5) pela regra do SemVer.
 
 1. `synth.ps1 -Bitstream`: depois do route, `write_bitstream` → `build/synth/<tag>/top_core.bit` (síntese +
    `.bit` num passo). Implica `-SaveDcp` (decidido em 09/12).
 2. `programar_placa.ps1 -Base <tag>`: grava `build/synth/<tag>/top_core.bit` (fecha o caminho do item 1).
+3. **Caminhos configuráveis (T parte 2):** `build_sw`, `run_tb`, `synth`, `trocar_programa` e
+   `programar_placa` leem o projeto do Vivado (e daí a pasta de runs) e a pasta de apps do **descritor**
+   (`pastas` em `processador.json`), em vez de caminhos fixos; sem o campo, os caminhos de hoje. Se a
+   extensão precisar passar outro caminho (configuração do workspace diferente do descritor), usa uma
+   variável de ambiente que tem prioridade sobre o descritor (nome decidido no processador).
+4. **`programar_placa.ps1 -Detect -Rapido` (U parte 2):** procura o adaptador USB-JTAG da placa nos
+   dispositivos do Windows, sem abrir o Vivado; códigos de saída 0 e 3 como no `-Detect`.
+5. **Descritor do processador `processador.json` (V), na raiz do processador** (no lugar do
+   `scripts/VERSAO_CONTRATO` combinado antes): diz quem é o processador para os scripts e a extensão.
+   Feita primeiro, só com `nome`, `descricao`, `contrato` (`1.0.0` = contrato de hoje), `top` e os nomes
+   dos arquivos de memória; `memorias` (tamanhos) entra na mudança 7 e `pastas` na mudança 3. Mais uma
+   seção "Versão do contrato" no FLUXO com o histórico. Exemplo (formato final decidido no processador):
+
+   ```json
+   {
+     "nome": "processador_riscV",
+     "descricao": "RV32I do TCC, Nexys A7",
+     "contrato": "1.0.0",
+     "top": "top_core",
+     "memorias": {
+       "imem": { "palavras": 1024, "arquivo": "program_bytes.mem" },
+       "dmem": { "palavras": 256, "arquivo": "data.mem", "pilhaMinima": 256 }
+     },
+     "pastas": { "projetoVivado": "vivado/processador_riscV.xpr", "apps": "software/apps" }
+   }
+   ```
+6. **Registro de execução (Y parte 2):** cada script cria `build/execucoes/<script>-<pid>.json` ao começar
+   (`script`, `args`, `pid`, `inicio`, `log`) e grava `fim` e `codigo` ao terminar, num bloco `finally`;
+   um `.ps1` comum evita repetir o código; limpa os arquivos antigos (fica com os últimos 20).
+7. **Tamanho das memórias numa fonte só:** hoje o mesmo valor está em `core.sv`
+   (`INSTR_MEM_DEPTH = 1024`, `DATA_MEM_DEPTH = 256`), `software/common/link.ld` (`LENGTH = 4K` / `1K`),
+   `software/build_sw.ps1` (`$ImemBytes`, `$DmemBytes`), `scripts/trocar_programa.tcl` (`IMEM_WORDS`,
+   `DMEM_WORDS`) e `tb_core.sv`. Proposta: os tamanhos vão para `memorias` do descritor; os scripts
+   leem de lá e o `link.ld` recebe os tamanhos pelo `build_sw`. O RTL continua com os parâmetros do
+   `core.sv`: como garantir que batem com o descritor (script que confere, ou o descritor gerando os
+   parâmetros) é decidido no processador. Junto: o `synth.ps1` grava os tamanhos da base (ex.: no
+   `resumo.txt`), e uma base com tamanho diferente do atual aparece como "não serve para troca".
+   Nenhuma fase da extensão depende disso (ela já não guarda tamanhos).
 
 ## Fases
 
 | Fase | Entrega | Depende de |
 | :-- | :-- | :-- |
-| F0 | Revisar o rascunho; decidir o que aproveitar; esqueleto limpo, testes de parser com saídas reais em `test/fixtures/` | — |
-| F1 | Árvores Programas, Testbenches, Placa; base selecionada (as duas fontes); ação composta; fila e cancelamento; barra de status; problem matchers; output channel | F0 |
-| F2 | Webview: resultados do último job e comparação de bases | F1 |
-| F3 | "Nova base" com presets + opção síntese + `.bit` num passo | mudanças 1 e 2 nos scripts |
-| F4 | Empacotar `.vsix`, README de instalação e uso | F1–F3 |
+| F0 | Revisar o rascunho; decidir o que aproveitar; esqueleto limpo; testes de parser com saídas reais em `test/fixtures/` (inclui ocupação e erro de memória do `build_sw` e etapas do `vivado.log`) | — |
+| F1 | Base: configuração inicial e edição (T parte 1), versão do contrato (V), fila e cancelamento, comando com separadores (K), conferência da ferramenta por job (H), indicador de atividade e tempo para jobs da extensão (Y parte 1, X), output channel, problem matchers | F0; mudança 5 |
+| F2 | Uso diário: app ativo e seletor (A), modo + ▷ (C), ícone do build e ocupação (F, G), árvores Programas, Bases e Placa, base selecionada (as duas fontes), ação composta com avisos (I), placa pelo `-Detect` (U parte 1), testbenches na aba Testing (E) | F1 |
+| F3 | Webview: resultados do último job e comparação de bases (J) | F2 |
+| F4 | Integração com os scripts novos: caminhos configuráveis (T parte 2), placa pelo USB (U parte 2), jobs do terminal no indicador (Y parte 2) | F2; mudanças 3, 4 e 6 |
+| F5 | "Nova base" com presets + opção síntese + `.bit` num passo | mudanças 1 e 2 |
+| F6 | Empacotar `.vsix`, README de instalação e uso (com a extensão de Verilog recomendada para usar junto) | F1–F5 |
 
-Cada fase termina com teste manual no Extension Development Host e um commit (quando o usuário pedir).
+Cada fase termina com teste manual no Extension Development Host; os commits vão sendo feitos ao longo da fase, a cada alteração significativa (regra do `CLAUDE.md`).
 
 ## Verificação
 
-- **Parsers:** testes unitários (sem VS Code) com saídas reais: console do `build_sw`, `run_tb`
-  (PASS e FAIL), `trocar_programa`, `programar_placa` (com e sem placa), `resumo.txt`, `historico.csv`
-  (vírgula decimal, BOM), timing de uma `impl_N`.
-- **Sem sínteses longas** nos testes: usar bases e `impl_N` que já existem. Uma síntese real só na F3,
+- **Parsers:** testes unitários (sem VS Code) com saídas reais: console do `build_sw` (sucesso, código que
+  não cabe na IMEM, pilha curta na DMEM), `run_tb` (PASS e FAIL), `trocar_programa`, `programar_placa`
+  (com e sem placa), `resumo.txt`, `historico.csv` (vírgula decimal, BOM), timing de uma `impl_N`,
+  etapas de um `vivado.log` de síntese e de troca, `processador.json` (ausente, sem algum campo, MAIOR diferente, MENOR
+  menor) e um `build/execucoes/*.json`.
+- **Sem sínteses longas** nos testes: usar bases e `impl_N` que já existem. Uma síntese real só na F5,
   em segundo plano, com aviso.
-- **Placa:** gravar só com o usuário confirmando que ela está ligada.
+- **Placa:** gravar só com o usuário confirmando que ela está ligada. Testar o indicador com e sem a
+  placa no USB.
+- **Apps:** criar e apagar uma pasta de app de teste e ver a lista atualizar sem recarregar a janela.
+- **Indicador de atividade:** job da extensão e, na F4, o mesmo script rodado no terminal; "sem
+  atividade" com limite baixo só no teste; fechar o terminal no meio para ver "interrompido".
 - **Checklist manual por fase** no fim deste arquivo, preenchido ao executar.
 
 ## Riscos e pontos em aberto
@@ -85,17 +191,29 @@ Cada fase termina com teste manual no Extension Development Host e um commit (qu
   pasta de saída.
 - Bases antigas (antes do protótipo A) aparecem na lista mas falham na troca: marcar como "não serve
   para troca" (sem LUTRAM na IMEM)? Precisa de um jeito barato de saber (talvez data ou um arquivo
-  marcador escrito pelo `synth.ps1`).
+  marcador escrito pelo `synth.ps1`). A mudança 7 resolve o caso de memórias com outro tamanho.
 - `.mem` instalados trocados depois de uma `impl_N` invalidam a troca por `-Run`: mostrar aviso
   comparando as datas.
 - Nenhuma ação dispara sozinha ao salvar arquivos (o VS Code do usuário salva automaticamente): tudo
-  roda só sob demanda.
+  roda só sob demanda. Os watchers (apps, `build/execucoes/`) só atualizam a tela.
+- Confirmar que `run_tb.ps1 tb_program -App` para quando o `build_sw` falha (programa que não cabe).
+- Identificação USB exata do adaptador da placa (fabricante e produto, ex.: `VID_0403&PID_6010`):
+  conferir com a placa ligada antes da mudança 4.
+- As etapas do indicador dependem do texto do `vivado.log`; as regex vão para o FLUXO e, se o Vivado
+  mudar de versão, só a etapa some (tempo e "sem atividade" continuam funcionando).
+- Arquivos órfãos em `build/execucoes/` (script morto sem `finally`): a extensão confere o PID e mostra
+  "interrompido"; a limpeza fica com os scripts.
 
 ## Checklist de execução
 
 - [ ] F0
+- [ ] Mudança 5 nos scripts do processador (descritor `processador.json` com nome, contrato e arquivos)
 - [ ] F1
 - [ ] F2
-- [ ] Mudanças 1 e 2 nos scripts do processador
 - [ ] F3
+- [ ] Mudanças 3, 4 e 6 nos scripts do processador
 - [ ] F4
+- [ ] Mudanças 1 e 2 nos scripts do processador
+- [ ] F5
+- [ ] Mudança 7 nos scripts do processador (memórias no descritor; quando for mudar as memórias)
+- [ ] F6

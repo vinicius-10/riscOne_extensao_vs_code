@@ -393,6 +393,12 @@ Código 0 se gerou sem erros, 1 caso contrário. Pode virar um botão "Compilar 
 
 ## 11. O que a extensão deve oferecer (escopo combinado em 09/12/2026)
 
+> Escopo inicial. Foi refinado no mesmo dia pelo comparativo com outras extensões; a versão que vale
+> está no [plano](planos/2026-12-09-plano-extensao.md) (ex.: testbenches na aba Testing em vez de
+> árvore, app ativo e modo na barra de status, indicador de atividade). As mudanças nos scripts que o
+> plano pede (descritor `processador.json` com a versão do contrato, caminhos configuráveis, `-Detect -Rapido`, `build/execucoes/`) entram
+> neste documento quando forem feitas no processador.
+
 1. **Painel lateral** (Activity Bar, ícone próprio) com árvores:
    - **Programas**: apps de `software/apps/`; ações Compilar, Simular (`tb_program -App`), Gerar
      bitstream (escolhe a base), Gravar na placa, Abrir `.lst`.
