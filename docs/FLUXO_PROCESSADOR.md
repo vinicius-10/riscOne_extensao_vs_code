@@ -1,0 +1,412 @@
+# Fluxo do processador RISC-V: contrato entre scripts, terminal, Claude e extensão
+
+Data: 2026-12-09. Repositório do processador: `D:\valuc\tcc\processador_riscV` (chamado de **raiz** abaixo).
+
+Este documento descreve **todo o fluxo atual** de compilar, simular, sintetizar, gerar bitstream e gravar
+a placa. Ele é o contrato entre três formas de rodar a mesma coisa:
+
+| Quem roda | Como |
+| :-- | :-- |
+| Usuário no terminal | `powershell -ExecutionPolicy Bypass -File .\scripts\<script>.ps1 ...` na raiz |
+| Claude (Claude Code) | Os mesmos comandos, pela ferramenta PowerShell (nunca Git Bash para o xsim: `xsim -R` trava) |
+| Extensão do VS Code | Os mesmos comandos, como processo filho, lendo a saída e os arquivos descritos aqui |
+
+**Regra principal:** toda a lógica fica nos scripts do repositório do processador. A extensão só
+descobre o que existe (apps, testbenches, bases, implementações), monta a linha de comando, mostra a
+saída e lê os arquivos de resultado. Se a extensão precisar de algo que os scripts não fazem, o
+script ganha a opção (no repositório do processador) e este documento é atualizado. Nada de
+reimplementar em TypeScript o que um `.ps1` já faz.
+
+Se o formato de saída de um script mudar (linhas, arquivos, códigos de saída), atualizar este
+documento **e** o parser da extensão no mesmo passo.
+
+---
+
+## 1. Ambiente
+
+| Item | Valor padrão | Como trocar |
+| :-- | :-- | :-- |
+| Vivado 2025.2 (`vivado.bat`, `xvlog.bat`, `xelab.bat`, `xsim.bat`) | `D:\ProgramFiles\AMDVitis\2025.2\Vivado\bin` (fora do PATH) | `-VivadoBin` ou `$env:VIVADO_BIN` |
+| riscv-gcc (xPack 15.2.0) | `D:\ProgramFiles\xpack-riscv-none-elf-gcc-15.2.0-1\bin` | `-GccBin` ou `$env:RISCV_GCC_BIN` |
+| pdfLaTeX (TeX Live 2021) | `D:\ProgramFiles\texlive\2021\bin\win32` | `-TexBin` ou `$env:TEXLIVE_BIN` |
+| Shell | Windows PowerShell 5.1 (`powershell.exe`) | — |
+| Placa | Digilent Nexys A7-100T (`xc7a100tcsg324-1`), JTAG pelo USB | — |
+
+- Sempre rodar com `powershell -NoProfile -ExecutionPolicy Bypass -File <script> <args>` e
+  **diretório de trabalho = raiz**. A extensão deve passar os caminhos de ferramenta como variáveis de
+  ambiente (`VIVADO_BIN`, `RISCV_GCC_BIN`, `TEXLIVE_BIN`) a partir das configurações dela, e não como
+  argumentos, porque nem todo script aceita todos os `-*Bin`.
+- **Como reconhecer o workspace do processador:** existem `scripts/run_tb.ps1`,
+  `software/build_sw.ps1` e `vivado/processador_riscV.xpr` na pasta aberta.
+- **Números com vírgula decimal:** o Windows está em pt-BR, então o PowerShell escreve `-5,409` em
+  `resumo.txt` e em `historico.csv`. O parser tem que aceitar vírgula **e** ponto.
+- **Saída dos scripts:** texto sem acentos (ASCII) no console. `resumo.txt` é UTF-8 sem BOM;
+  `historico.csv` é UTF-8 **com** BOM (`Export-Csv` do PowerShell 5.1).
+- Cores no console (`Write-Host -ForegroundColor`) não viram códigos ANSI quando a saída é
+  redirecionada: o processo filho entrega texto puro. A extensão decide o status pelo **código de
+  saída** e pelas linhas marcadas, nunca pela cor.
+
+### Processos do Vivado e cancelamento
+
+Os scripts chamam o Vivado com `Start-Process ... -PassThru` e esperam com timeout. O `vivado.bat`
+abre `cmd` → `vivado.exe` (e às vezes `java`/`hw_server`). **Matar só o `powershell.exe` não mata o
+Vivado.** Para cancelar, a extensão tem que matar a árvore inteira de processos (no Windows:
+`taskkill /PID <pid do powershell> /T /F`).
+
+- Só um Vivado em lote por vez faz sentido (cada run usa 8 threads e vários GB). A extensão deve
+  enfileirar ou recusar um segundo job do Vivado (síntese, troca, gravação) enquanto outro roda.
+  Compilar software (`build_sw.ps1`) e simular (`run_tb.ps1`) podem rodar junto.
+- O `hw_server` iniciado pelo `programar_placa.ps1` pode continuar vivo depois; isso é normal e não
+  atrapalha a GUI do Vivado.
+
+---
+
+## 2. Visão geral do fluxo
+
+```text
+software/apps/<app>/*.c|*.S
+        │  build_sw.ps1 <app>                         (segundos)
+        ▼
+software/build/<app>/program_bytes.mem, data.mem, .elf, .lst, .map
+        │
+        ├── run_tb.ps1 tb_program -App <app>          simula o programa no core (segundos)
+        │
+        │   Bitstream rápido (troca o programa num checkpoint já roteado, sem síntese):
+        ├── trocar_programa.ps1 <app> -Base <tag>     base = synth.ps1 -Tag <tag> -SaveDcp
+        │   trocar_programa.ps1 <app> -Run impl_N     base = implementação da GUI do Vivado
+        │        ▼                                    (cerca de 1 min)
+        │   build/programa/<app>/top_core.bit
+        │        │  programar_placa.ps1 <app>         (cerca de 20–40 s)
+        │        ▼
+        │   placa gravada (volátil)
+        │
+        │   Base nova (refaz síntese + implementação com a rota escolhida):
+        └── synth.ps1 -Tag <tag> -App <app> -SaveDcp [diretivas]   (vários minutos, rodar em 2º plano)
+                 ▼
+            build/synth/<tag>/top_core_routed.dcp + resumo.txt (timing/área)
+```
+
+"Rota de implementação" = o conjunto de diretivas de `synth.ps1` (seção 5) **ou** uma implementação
+`impl_N` feita na GUI com uma estratégia (seção 7). As duas geram um checkpoint roteado que serve de
+base para o `trocar_programa.ps1`.
+
+**Requisito da base:** a IMEM tem que estar como LUTRAM gravável (protótipo A, `docs/planos/2026-12-08-troca-programa.md`
+no repositório do processador). Num checkpoint em que a IMEM virou ROM em LUTs, a troca falha na
+conferência de cobertura. Checkpoints antigos (antes de 08/12/2026) geralmente não servem.
+
+Ainda não existe um script que rode síntese + implementação **e** grave o `.bit` num passo só. O caminho
+equivalente é `synth.ps1 -SaveDcp` seguido de `trocar_programa.ps1` com o mesmo app (a troca não muda
+nada e só escreve o bitstream).
+
+---
+
+## 3. `software/build_sw.ps1`: compilar um programa
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\software\build_sw.ps1 <app> [-Install] [-Opt -Os]
+powershell -ExecutionPolicy Bypass -File .\software\build_sw.ps1 -List
+```
+
+| Parâmetro | Efeito |
+| :-- | :-- |
+| `<app>` (posicional) | pasta `software/apps/<app>/`; compila todos os `*.c`, `*.S`, `*.s` dela (recursivo) + `software/common/crt0.S` e `libc_min.c` |
+| `-List` | imprime um nome de app por linha e sai com 0 |
+| `-Install` | copia os `.mem` para `vivado/processador_riscV.srcs/sources_1/imports/new/` (os da GUI/placa), com backup em `software/build/_backup/<aaaaMMdd_HHmmss>/` |
+| `-Opt` | nível de otimização do gcc (padrão `-Os`) |
+
+**Descobrir apps:** subpastas de `software/apps/` (hoje: `asm_exemplo`, `autoteste_perifericos`,
+`autoteste_placa`, `calculadora`, `leds`, `selftest`). Não precisa chamar `-List`.
+
+**Saída em `software/build/<app>/`:** `<app>.elf`, `<app>.map`, `<app>.lst` (disassembly com fonte),
+`program_bytes.mem` (uma palavra por linha + comentário com endereço e instrução), `data.mem`
+(4 bytes por linha, em ordem de endereço).
+
+**Console em caso de sucesso** (última linha útil):
+
+```text
+<app>: codigo 1234 B / 4096 B, dados 56 B, dados+bss ate 0x1A0 (pilha a partir de 0x400)
+saida: D:\...\software\build\<app>
+```
+
+Regex sugerida: `^(\S+): codigo (\d+) B / (\d+) B, dados (\d+) B, dados\+bss ate 0x([0-9A-F]+)`. Dá para
+mostrar uma barra de ocupação da IMEM (4096 B) e da DMEM (1024 B, com 256 B reservados para a pilha).
+
+**Erros:**
+
+- Erros e avisos do gcc saem no formato padrão `arquivo:linha:coluna: error|warning|note: mensagem`
+  (caminho absoluto do Windows). Serve para um *problem matcher* do VS Code:
+  `^(.*?):(\d+):(\d+):\s+(warning|error|note):\s+(.*)$` (cuidado com o `D:` no começo do caminho; o
+  `.*?` não guloso resolve).
+- Erros do próprio script vêm do `Write-Error` do PowerShell (`... : codigo (5000 B) nao cabe na IMEM`,
+  `dados+bss ... deixam menos de 256 B para a pilha`, `Programa nao encontrado`).
+- Código de saída: 0 sucesso, diferente de 0 em qualquer erro.
+
+**Avisos sobre o programa:** `.rodata` vai para a DMEM (Harvard); `.data` só é carregado com o
+bitstream (reset da CPU não restaura). Detalhes no skill `rv32i-programas` do processador.
+
+---
+
+## 4. `scripts/run_tb.ps1`: simular testbenches (xsim)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\run_tb.ps1                       # todos
+powershell -ExecutionPolicy Bypass -File .\scripts\run_tb.ps1 tb_alu tb_core        # alguns
+powershell -ExecutionPolicy Bypass -File .\scripts\run_tb.ps1 tb_program -App leds  # programa no core
+powershell -ExecutionPolicy Bypass -File .\scripts\run_tb.ps1 -List
+```
+
+| Parâmetro | Efeito |
+| :-- | :-- |
+| nomes (posicionais) | testbenches a rodar; `all` ou nenhum = todos |
+| `-List` | um nome por linha (ordem da tabela `$Tests` do script). **Usar isto para descobrir os testbenches**, não a pasta `sim_1/new` (nem todo `.sv` lá está registrado) |
+| `-App <app>` | programa usado por `tb_program` e `tb_netlist_program` (padrão `selftest`). `tb_autoteste` usa sempre `autoteste_perifericos` |
+| `-ShowLog` | imprime a saída completa da simulação |
+| `-TimeoutSec` | timeout por ferramenta (padrão 120) |
+
+Testbenches hoje: `tb_alu`, `tb_control_unit`, `tb_core`, `tb_data_memory`, `tb_decoder`,
+`tb_execution`, `tb_instruction_fetch`, `tb_register_file`, `tb_write_back`, `tb_program`,
+`tb_autoteste`, `tb_netlist_program`.
+
+**Console:** uma linha por testbench, `nome` alinhado em 22 colunas e o status:
+
+```text
+tb_alu                 PASS
+tb_core                FAIL
+    [FAIL] ... (até 15 linhas relevantes)
+    log: D:\...\build\sim\tb_core\simulate.txt
+
+11/12 testbenches passaram
+```
+
+- Regex da linha: `^(tb_\w+)\s+(PASS|FAIL|BUILD|COMPILE|ELAB|SIM)$`. Status: `PASS`; `FAIL` (simulou e
+  algum teste falhou); `BUILD` (o `build_sw.ps1` do programa falhou); `COMPILE` (xvlog); `ELAB` (xelab);
+  `SIM` (xsim falhou ou timeout).
+- Linhas de detalhe começam com 4 espaços; a última delas é `    log: <caminho>`.
+- Resumo final: `^(\d+)/(\d+) testbenches passaram$`.
+- Código de saída: 0 se todos passaram, 1 se algum falhou.
+- Logs por testbench em `build/sim/<tb>/`: `compile.txt`, `elaborate.txt`, `simulate.txt`
+  (+ `*.err.txt`, `build_sw.txt`). Dentro do `simulate.txt` os testbenches imprimem `[PASS]` / `[FAIL]`
+  e um resumo com contagem de erros.
+- Erros de compilação do xvlog (em `compile.txt`, e repetidos no console do `run_tb.ps1`):
+  `ERROR: [VRFC 10-2989] 'b' is not declared [D:/.../arquivo.sv:linha]` (caminho com `/`). Serve para um
+  segundo *problem matcher*: `^ERROR: \[(VRFC [\d-]+)\] (.*?)\s*\[(.*):(\d+)\]\s*$`. Conferir se a
+  mensagem e o `[arquivo:linha]` podem vir em linhas separadas no arquivo; se vierem, usar um matcher
+  de duas linhas.
+
+---
+
+## 5. `scripts/synth.ps1`: síntese + implementação em lote (base nova, medição)
+
+Não usa nem altera o `.xpr`. Leva **minutos** (padrão) a **dezenas de minutos** (`-MaxEffort`).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\synth.ps1 -Tag <tag> -App <app> -SaveDcp [opções]
+powershell -ExecutionPolicy Bypass -File .\scripts\synth.ps1 -Compare
+powershell -ExecutionPolicy Bypass -File .\scripts\synth.ps1 -Tag <tag> -ParseOnly
+```
+
+| Parâmetro | Efeito |
+| :-- | :-- |
+| `-Tag <nome>` | pasta de saída `build/synth/<nome>/` (padrão `atual`). **Apaga o conteúdo anterior da pasta** |
+| `-App <app>` | programa carregado nas memórias na síntese (padrão `selftest`); `placa` = os `.mem` instalados |
+| `-SaveDcp` | grava `top_core_routed.dcp`, a base do `trocar_programa.ps1` |
+| `-SynthOnly` | só síntese (timing estimado; não gera base) |
+| `-PhysOpt` | `phys_opt_design` entre place e route |
+| `-SynthDirective`, `-PlaceDirective`, `-RouteDirective` | `-directive` de cada etapa (ex.: `PerformanceOptimized`, `Explore`, `ExtraTimingOpt`, `NoTimingRelaxation`) |
+| `-MaxEffort` | opt `ExploreWithRemap`, place/route `Explore` (se não informados), phys_opt `Explore` antes e depois do route |
+| `-Compare` | tabela do `historico.csv` e sai |
+| `-ParseOnly` | refaz o `resumo.txt` de um run existente, sem Vivado |
+| `-TimeoutMin` | padrão 60 |
+
+**Presets sugeridos para a extensão** (rótulo → argumentos):
+
+| Rótulo | Argumentos |
+| :-- | :-- |
+| Padrão | (nenhum) |
+| Padrão + phys_opt | `-PhysOpt` |
+| Explore | `-PlaceDirective Explore -RouteDirective Explore -PhysOpt` |
+| Esforço máximo | `-MaxEffort` |
+| Personalizado | escolher cada diretiva numa lista |
+
+**Console:** `Vivado (<etapa>) em <pasta> ...`, depois o conteúdo do `resumo.txt`.
+
+**`build/synth/<tag>/resumo.txt`** (UTF-8 sem BOM), linhas com prefixo fixo:
+
+```text
+Tag: <tag>  |  programa: <app>  |  pos-roteamento[, esforco maximo]  |  <min> min
+Timing: periodo 10 ns | WNS -0,123 ns | TNS -4,5 ns | endpoints violando 12 | WHS 0,05 ns | Fmax estimada 98,8 MHz
+Area: LUTs 1234 (LUTRAM 600) | FFs 345 | BRAM 0 | DSP 0 | F7 10 | F8 2
+Consumo (estimativa vetorless): total 0,1 W | dinamico 0,02 W | estatico 0,09 W (ver power.rpt)
+Latches inferidos: 0 | CRITICAL WARNINGs: 0
+Methodology: N regras violadas (ver methodology.rpt)
+...
+Piores caminhos (setup):
+1. slack ... ns | atraso ... ns (logica ... / roteamento ...) | niveis ...
+   de:   <pino>
+   para: <pino>
+...
+Pior folga por familia (ns; detalhe em familias_det.txt):
+   ...
+```
+
+- Regex do timing: `^Timing: periodo ([\d.,]+) ns \| WNS (-?[\d.,]+) ns \| TNS (-?[\d.,]+) ns .*Fmax estimada ([\d.,]+) MHz`.
+- Timing fecha se `WNS >= 0`. Mostrar na barra de status: `WNS +0,12 ns ✓` ou `WNS -0,34 ns ✗`.
+- Outros arquivos na pasta: `timing.rpt`, `paths.rpt`, `util.rpt`, `util_hier.rpt`, `methodology.rpt`,
+  `power.rpt`, `familias.txt`, `familias_det.txt`, `vivado.log`, `run.tcl` (o Tcl exato que rodou: dá
+  para ler as diretivas usadas), `app.txt` (programa da síntese), `program_bytes.mem`/`data.mem` (os
+  `.mem` da síntese: a troca confere contra eles) e, com `-SaveDcp`, `top_core_routed.dcp`.
+
+**`build/synth/historico.csv`** (uma linha por execução, UTF-8 com BOM, separador vírgula, números com
+vírgula decimal entre aspas): `Data, Tag, Programa, Etapa (synth|route|route-max), WNS, TNS, Fmax_MHz,
+LUTs, FFs, BRAM, DSP, Latches`.
+
+**Código de saída:** 0 timing fecha, 1 timing viola (o run deu certo!), 2 Vivado falhou ou timeout.
+
+**Descobrir bases:** subpastas de `build/synth/` que contêm `top_core_routed.dcp`. Mostrar junto o
+`app.txt`, a linha de timing do `resumo.txt`, as diretivas do `run.tcl` e a data do `.dcp`.
+
+---
+
+## 6. `scripts/trocar_programa.ps1`: bitstream com outro programa (sem síntese)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\trocar_programa.ps1 <app> -Base <tag>
+powershell -ExecutionPolicy Bypass -File .\scripts\trocar_programa.ps1 <app> -Run impl_N
+powershell -ExecutionPolicy Bypass -File .\scripts\trocar_programa.ps1 <app> -Base <tag> -Sim
+powershell -ExecutionPolicy Bypass -File .\scripts\trocar_programa.ps1 <app> -Base <tag> -CheckOnly
+```
+
+| Parâmetro | Efeito |
+| :-- | :-- |
+| `<app>` (posicional, obrigatório) | app de `software/apps` (o script já roda o `build_sw.ps1`) ou `placa` (`.mem` instalados) |
+| `-Base <tag>` | base = `build/synth/<tag>/top_core_routed.dcp`, conferida contra os `.mem` dessa pasta |
+| `-Run <impl_N>` | base = implementação da GUI: `vivado/processador_riscV.runs/<impl_N>/top_core_postroute_physopt.dcp` se existir, senão `top_core_routed.dcp`; conferida contra os `.mem` **instalados** (se foram trocados depois da implementação, a conferência falha e nada é gerado) |
+| `-Sim` | também gera o netlist funcsim e roda o `tb_netlist_program` nele (prova que o programa novo roda) |
+| `-CheckOnly` | só confere a cobertura e a leitura de volta, sem `.bit` |
+| `-TimeoutMin` | padrão 30 |
+
+Exatamente um de `-Base` / `-Run`.
+
+**Console:** `base: <dcp>`, depois as mensagens `TROCA:` do Tcl sem o prefixo (números de um run real
+de 08/12; os tempos do `write_bitstream` variam):
+
+```text
+base: D:\...\build\synth\base\top_core_routed.dcp
+IMEM: 176 celulas cobrem 1024 x 32 bits
+DMEM: 32 celulas cobrem 256 x 32 bits
+instr_reg: 32 FFs (32 bits)
+base vs .mem da base: IMEM 0, DMEM 0, instr_reg 0 INITs diferentes
+544 INITs alterados; leitura de volta: IMEM 0, DMEM 0, instr_reg 0, folhas IMEM 0 diferentes
+tempos: open_checkpoint 29.0 s, INIT 0.9 s, write_bitstream ... s
+OK
+Vivado (troca + write_bitstream): 58,3 s
+bitstream: D:\...\build\programa\<app>\top_core.bit
+```
+
+Com `-Sim`, linhas `netlist: [PASS] ...` e no fim `Simulacao do netlist: PASS` ou `... FALHOU`.
+
+- Sucesso = código 0 **e** linha `bitstream: <caminho>` (regex `^bitstream: (.+\.bit)$`).
+- Código de saída: 0 ok, 1 simulação do netlist falhou, 2 Vivado falhou (erros `ERROR`/`CRITICAL` e as
+  últimas 8 linhas do log, prefixadas com `  | `, aparecem no console).
+- Saída em `build/programa/<app>/` (apagada a cada execução): `top_core.bit`, `top_core_trocado.dcp`,
+  `vivado.log`, `build_sw.txt`, `stdout.txt` e, com `-Sim`, `top_core_funcsim.v` e logs do xsim.
+- Falha típica `o checkpoint base nao bate com os .mem da base` → base de antes do protótipo A ou `.mem`
+  instalados trocados depois da implementação da GUI.
+
+---
+
+## 7. Implementações da GUI do Vivado (`-Run impl_N`)
+
+O usuário cria implementações na GUI, cada uma com uma estratégia. A extensão **só lê**; nunca altera o
+`.xpr` nem nada em `vivado/processador_riscV.runs/`.
+
+- **Descobrir:** subpastas `vivado/processador_riscV.runs/<nome>/` que contêm `top_core_routed.dcp`
+  (ou `top_core_postroute_physopt.dcp`). Nem todas se chamam `impl_N` (ex.: `maior_esforco`); pastas
+  vazias são runs nunca executados.
+- **Estratégia:** no `.xpr`, dentro de `<Run Id="<nome>" ...>`, o filho `<Strategy ...>` tem
+  `<StratHandle Name="Performance_Auto_1" .../>`. O atributo `State="current"` no `<Run>` marca a
+  implementação ativa na GUI. Ler o XML só para mostrar; nunca escrever.
+- **Diretivas reais:** `runs/<nome>/top_core.tcl` (linhas `opt_design -directive ...`,
+  `place_design ...`, `phys_opt_design ...`, `route_design ...`).
+- **Timing:** `runs/<nome>/top_core_timing_summary_routed.rpt` (bloco "Design Timing Summary", mesmo
+  formato que o `synth.ps1` interpreta: primeira linha numérica depois do cabeçalho; WNS é o 1º número).
+- **Bitstream da própria GUI:** `runs/<nome>/top_core.bit` (só existe se o usuário gerou na GUI).
+
+---
+
+## 8. `scripts/programar_placa.ps1`: gravar a placa (novo, 09/12/2026)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\programar_placa.ps1 -Detect
+powershell -ExecutionPolicy Bypass -File .\scripts\programar_placa.ps1 <app>            # build/programa/<app>/top_core.bit
+powershell -ExecutionPolicy Bypass -File .\scripts\programar_placa.ps1 -Run impl_N      # runs/impl_N/top_core.bit (GUI)
+powershell -ExecutionPolicy Bypass -File .\scripts\programar_placa.ps1 -Bit <arquivo.bit>
+```
+
+Exatamente um de `<app>` / `-Run` / `-Bit`, ou `-Detect`. Usa `scripts/programar_placa.tcl` (Hardware
+Manager em lote: `open_hw_manager` → `connect_hw_server` → `open_hw_target` → `program_hw_devices`).
+Grava só o FPGA (volátil); gravar na flash não está implementado.
+
+**Console** (testado na placa em 09/12/2026: `-Detect` cerca de 16 s; a gravação em si leva cerca de 2,4 s,
+mais a abertura do Vivado):
+
+```text
+bitstream: D:\...\build\programa\calculadora\top_core.bit (2026-12-09 13:51)
+alvo localhost:3121/xilinx_tcf/Digilent/210292BF6B0EA
+dispositivo xc7a100t_0
+gravado em 2.407 s
+OK
+placa gravada (... s)
+```
+
+Com `-Detect`, as linhas `bitstream:` e `gravado em` não aparecem e a última é `placa encontrada (15,8 s)`.
+
+- Sem placa: `SEM_PLACA nenhum alvo JTAG encontrado (...)` e `Placa nao encontrada.`, código 3.
+- Código de saída: 0 ok (ou placa encontrada, com `-Detect`), 2 Vivado falhou/timeout, 3 sem placa.
+- Saída em `build/placa/` (apagada a cada execução): `vivado.log`, `stdout.txt`, `stderr.txt`.
+- O `-Detect` leva uns 15–20 s (abre o Vivado). Para um indicador "placa conectada" na extensão, não
+  rodar em laço: rodar sob demanda ou só antes de gravar.
+- Se a GUI do Vivado estiver com o Hardware Manager aberto na mesma placa, a gravação ainda funciona
+  (os dois conversam com o mesmo `hw_server`), mas o usuário pode ver o estado da GUI desatualizado.
+
+---
+
+## 9. `scripts/build_tcc.ps1` (opcional na extensão)
+
+`powershell -ExecutionPolicy Bypass -File .\scripts\build_tcc.ps1 [-Clean] [-ShowLog]` → `build/tcc/main.pdf`.
+Código 0 se gerou sem erros, 1 caso contrário. Pode virar um botão "Compilar TCC" e "Abrir PDF".
+
+---
+
+## 10. Regras do repositório do processador que a extensão herda
+
+- **Nunca** escrever em `vivado/processador_riscV.xpr`, `vivado/processador_riscV.runs/`, `.cache`, `.sim`,
+  `.hw`, `.ip_user_files`. Só leitura.
+- Instalar `.mem` para a placa/GUI só pelo `build_sw.ps1 -Install` (ele faz backup) e só por ação
+  explícita do usuário (sobrescreve o que a GUI usa e invalida a conferência do `-Run impl_N`).
+- `build/` e `software/build/` são saída, ignorados pelo git.
+- Commits no repositório do processador seguem o skill `fazer-commit` de lá; a extensão não faz commit.
+- Mudança de comportamento de script (parâmetro novo, formato de saída) é feita **no repositório do
+  processador**, com o `CLAUDE.md` de lá, e este documento é atualizado junto.
+
+---
+
+## 11. O que a extensão deve oferecer (escopo combinado em 09/12/2026)
+
+1. **Painel lateral** (Activity Bar, ícone próprio) com árvores:
+   - **Programas**: apps de `software/apps/`; ações Compilar, Simular (`tb_program -App`), Gerar
+     bitstream (escolhe a base), Gravar na placa, Abrir `.lst`.
+   - **Bases**: tags de `build/synth/` com `.dcp` + implementações da GUI com `.dcp`; mostrar programa,
+     WNS/Fmax, diretivas/estratégia, data. Ação "Nova base" (formulário de `synth.ps1`, com presets).
+   - **Testbenches**: lista do `run_tb.ps1 -List`; rodar um/todos, ícone PASS/FAIL do último run, abrir log.
+   - **Placa**: detectar, gravar o último `.bit`, gravar um `.bit` qualquer.
+2. **Ação composta "Compilar → Bitstream → Gravar"** para um app e uma base escolhida (lembrar a última
+   base usada por workspace).
+3. **Barra de status**: WNS/Fmax da base selecionada; job em andamento com botão de cancelar (mata a
+   árvore de processos).
+4. **Problem matchers**: gcc (seção 3) e xvlog (seção 4), para os erros aparecerem no editor e no painel
+   Problemas.
+5. **Output channel** com a saída ao vivo de cada script; notificação ao terminar com o resultado e
+   botão para abrir o arquivo relevante (`resumo.txt`, log, `.bit`).
+6. **Configurações**: caminhos de Vivado, gcc e TeX Live (padrões da seção 1), base padrão, preset padrão.
+7. Fila de jobs do Vivado (um por vez); síntese sempre em segundo plano.

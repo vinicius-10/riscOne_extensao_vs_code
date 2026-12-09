@@ -1,0 +1,35 @@
+# CLAUDE.md
+
+Extensão do VS Code que dá uma interface (painel, botões, barra de status) para o fluxo do processador
+RISC-V do TCC, que fica em outro repositório: `D:\valuc\tcc\processador_riscV`.
+
+## Leia primeiro
+
+`docs/FLUXO_PROCESSADOR.md`: contrato com os scripts do processador (comandos, parâmetros, saídas,
+arquivos de resultado, códigos de saída, regex para parsear) e o escopo combinado da extensão (§11).
+
+## Regras
+
+- **A lógica fica nos scripts do processador.** A extensão só descobre, chama `powershell -NoProfile
+  -ExecutionPolicy Bypass -File <script>` com cwd = raiz do processador, mostra a saída e lê os
+  resultados. Não reimplementar em TypeScript o que um `.ps1` faz.
+- Se faltar algo nos scripts (opção, formato de saída), **não editar o repositório do processador
+  daqui**: descrever a mudança ao usuário (ela é feita lá, com o `CLAUDE.md` de lá) e atualizar
+  `docs/FLUXO_PROCESSADOR.md` junto com o parser.
+- Nunca escrever no `.xpr` nem em `vivado/processador_riscV.runs/` do processador (só leitura).
+- Testar a extensão pela janela de desenvolvimento (F5, Extension Development Host) com a pasta do
+  processador aberta como workspace.
+- Textos da interface, comentários e documentação em português; identificadores em inglês.
+- Simplicidade: o mínimo que resolve; sem abstrações para uso único.
+- Commits só quando o usuário pedir: Conventional Commits com o resumo em português. Projeto
+  individual: sem PR nem branches, a não ser que o usuário peça.
+
+## Ambiente
+
+- Windows 11, Windows PowerShell 5.1. Node/npm: conferir a versão instalada antes de escolher
+  dependências.
+- Ferramentas do processador fora do PATH (caminhos na §1 do FLUXO); a extensão expõe esses caminhos
+  como configurações e os repassa como `VIVADO_BIN`, `RISCV_GCC_BIN`, `TEXLIVE_BIN`.
+- Cancelar job = matar a árvore de processos (`taskkill /T /F`), senão o Vivado continua rodando.
+- O antivírus AVG pode interferir em conexões locais (`127.0.0.1`); se algo local falhar sem motivo,
+  lembrar o usuário de desligá-lo temporariamente.
