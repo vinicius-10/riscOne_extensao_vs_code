@@ -21,8 +21,11 @@ arquivos de resultado, códigos de saída, regex para parsear) e o escopo combin
   processador aberta como workspace.
 - Textos da interface, comentários e documentação em português; identificadores em inglês.
 - Simplicidade: o mínimo que resolve; sem abstrações para uso único.
-- Commits só quando o usuário pedir: Conventional Commits com o resumo em português. Projeto
-  individual: sem PR nem branches, a não ser que o usuário peça.
+- **Commit a cada alteração significativa, sem esperar pedido**: cada função implementada, parser,
+  correção ou mudança de documento vira um commit na hora, mesmo no meio de uma fase, para ter pontos
+  de retorno. Só commitar o que está funcionando (compila e os testes que existem passam); nunca
+  arquivos com segredos. Conventional Commits com o resumo em português. `git push` só quando o
+  usuário pedir. Projeto individual: sem PR nem branches, a não ser que o usuário peça.
 
 ## Ambiente
 
