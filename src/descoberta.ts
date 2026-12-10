@@ -28,7 +28,7 @@ export function chaveBase(b: Base): string {
     return `${b.fonte}:${b.nome}`;
 }
 
-function subpastas(dir: string | undefined): string[] {
+export function subpastas(dir: string | undefined): string[] {
     if (!dir) { return []; }
     try {
         return fs.readdirSync(dir, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name)

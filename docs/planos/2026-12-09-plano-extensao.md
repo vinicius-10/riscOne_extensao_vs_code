@@ -370,6 +370,11 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
       do `processador.json` enquanto a configuração está vazia, e a busca de bases e o atualizar avisam
       sem projeto
     - um job de fora não troca a base selecionada (de propósito: a seleção é do usuário)
-  - [ ] à mão de novo: os pontos acima
+  - [x] à mão de novo (usuário, 10/12): tudo certo, menos as bases da GUI, que não apareceram. Causa:
+    às 13:00 o `synth_1` foi refeito na GUI, o que reseta as `impl_N` (pastas vazias; a `impl_6`
+    recomeçou e parou no place às 13:03): não havia checkpoint para mostrar. O "Atualizar" agora diz o
+    que achou (programas, bases do `synth.ps1` e da GUI, também na saída) e explica quando as
+    implementações estão sem checkpoint. Enquanto elas não forem refeitas, a etapa "descoberta" da
+    integração f2 falha (espera alguma base da GUI)
 - [ ] Mudança 7 nos scripts do processador (memórias no descritor; quando for mudar as memórias)
 - [ ] F6

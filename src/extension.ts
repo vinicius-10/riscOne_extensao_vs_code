@@ -10,7 +10,7 @@ import {
     acharRaiz, cfg, configuracaoInicial, configurarIntelliSense, escolherPastaApps, escolherProjeto, oferecerIntelliSense, pastaApps, projetoVivado,
     usarPastasDoDescritor,
 } from './config';
-import { alteracaoApps, Base, descobrirBases, listarApps, pastaRuns } from './descoberta';
+import { alteracaoApps, Base, descobrirBases, listarApps, pastaRuns, subpastas } from './descoberta';
 import { CONTRATO_SEM_DESCRITOR, lerDescritor, situacaoContrato } from './descritor';
 import { Estado } from './estado';
 import { Execucoes } from './execucoes';
@@ -261,7 +261,25 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
     reg('riscv.configurarIntelliSense', () => configurarIntelliSense(raiz));
     ctx.subscriptions.push(vscode.window.onDidChangeActiveTextEditor(e => { if (e) { oferecerIntelliSense(raiz, e.document, ctx.workspaceState); } }));
     if (vscode.window.activeTextEditor) { oferecerIntelliSense(raiz, vscode.window.activeTextEditor.document, ctx.workspaceState); }
-    reg('riscv.atualizar', async () => { descobrir(); avisarSemProjeto(); await testes.descobrir(); });
+    reg('riscv.atualizar', async () => {
+        descobrir();
+        await testes.descobrir();
+        const xpr = projetoVivado(raiz);
+        if (!xpr) { await avisarSemProjeto(); return; }
+        const synth = estado.bases.filter(b => b.fonte === 'synth').length, gui = estado.bases.length - synth;
+        const texto = `${estado.apps.length} programas; bases: ${synth} do synth.ps1, ${gui} implementações da GUI`;
+        jobs.saida.appendLine(`[atualizar] ${texto}`);
+        const runs = pastaRuns(xpr);
+        const impls = subpastas(runs).filter(n => !n.startsWith('synth')).length;
+        if (gui === 0 && impls > 0) {
+            // Refazer o synth_1 na GUI reseta as implementações (as pastas ficam sem checkpoint).
+            vscode.window.showWarningMessage(`Atualizado: ${texto}. Nenhuma das ${impls} implementações em ` +
+                `${path.relative(raiz, runs)} tem checkpoint roteado: estão vazias ou não terminaram (o Vivado as reseta quando o ` +
+                'synth_1 é refeito). Rode a implementação na GUI até o fim para ela aparecer aqui.');
+        } else {
+            vscode.window.showInformationMessage(`Atualizado: ${texto}.`);
+        }
+    });
 
     descobrir();
     vigiar();
