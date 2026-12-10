@@ -118,6 +118,10 @@ export class JobRunner implements vscode.Disposable {
                 this.fila.push(job);
                 const fora = !this.ativos.some(j => j.spec.vivado);
                 this.saida.appendLine(`[fila] ${job.nome} ${spec.args.join(' ')}: espera o job do Vivado em andamento${fora ? ' (rodado fora da extensão)' : ''}`);
+                if (fora) {
+                    vscode.window.showInformationMessage(`${job.nome} espera na fila: um job do Vivado rodado fora da extensão (terminal) está em andamento.`, 'Ver o job')
+                        .then(b => { if (b) { vscode.commands.executeCommand('riscv.menuJob'); } });
+                }
                 this.mudou.fire();
             } else {
                 this.iniciar(job);

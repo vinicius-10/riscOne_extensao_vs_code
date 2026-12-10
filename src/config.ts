@@ -28,12 +28,16 @@ function relativo(raiz: string, p: string): string {
     return r.startsWith('..') || path.isAbsolute(r) ? p : r.split(path.sep).join('/');
 }
 
+/** `pastas` do processador.json: valem enquanto a configuração do workspace estiver vazia. */
+let pastasDoDescritor: Descritor['pastas'];
+export function usarPastasDoDescritor(d?: Descritor) { pastasDoDescritor = d?.pastas; }
+
 export function projetoVivado(raiz: string): string | undefined {
-    return resolver(raiz, cfg().get<string>('projetoVivado'));
+    return resolver(raiz, cfg().get<string>('projetoVivado') || pastasDoDescritor?.projetoVivado);
 }
 
 export function pastaApps(raiz: string): string | undefined {
-    return resolver(raiz, cfg().get<string>('pastaApps'));
+    return resolver(raiz, cfg().get<string>('pastaApps') || pastasDoDescritor?.apps);
 }
 
 // ---- Primeira abertura e edição (T parte 1) ----

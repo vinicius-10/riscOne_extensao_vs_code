@@ -29,8 +29,16 @@ export interface FimTerminal {
 
 /** Registro sem fim mais velho que isto é de um processo que morreu há tempo (o PID pode ter sido reusado). */
 const IDADE_MAXIMA_MS = 6 * 3600 * 1000;
+/** Sem nenhum processo filho por este tempo, o script parou (ex.: Ctrl+C num terminal que continua aberto). */
+const SEM_FILHOS_MS = 20 * 1000;
 
 const vivo = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+
+interface Conferencia {
+    /** O processo do PID é o do registro (criado antes do início) e ainda trabalha. */
+    ok: boolean;
+    semFilhosDesde?: number;
+}
 
 export class Execucoes implements vscode.Disposable {
     private readonly registros = new Map<string, Execucao>();
@@ -42,6 +50,10 @@ export class Execucoes implements vscode.Disposable {
     readonly onMudou = this.mudou.event;
     private readonly watcher: vscode.FileSystemWatcher;
     private readonly timer: NodeJS.Timeout;
+    /** Conferência de cada registro sem fim pelo Windows (PID reusado, script parado). */
+    private readonly conferidos = new Map<string, Conferencia>();
+    private conferindo = false;
+    private ultimaConferencia = 0;
 
     constructor(raiz: string, private readonly jobs: JobRunner) {
         const pasta = path.join(raiz, 'build', 'execucoes');
@@ -51,7 +63,7 @@ export class Execucoes implements vscode.Disposable {
         this.watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(raiz, 'build/execucoes/*.json'));
         this.watcher.onDidCreate(u => this.ler(u.fsPath));
         this.watcher.onDidChange(u => this.ler(u.fsPath));
-        this.watcher.onDidDelete(u => this.registros.delete(u.fsPath));
+        this.watcher.onDidDelete(u => { this.registros.delete(u.fsPath); this.conferidos.delete(u.fsPath); });
         this.timer = setInterval(() => this.atualizar(), 1000);
         this.atualizar();
     }
@@ -79,11 +91,15 @@ export class Execucoes implements vscode.Disposable {
         const proprios = new Set(this.jobs.ativos.map(j => j.proc?.pid));
         const antes = new Map(this.rodando.map(r => [r.arquivo, r]));
         const agora: JobTerminal[] = [];
+        const candidatos: [string, Execucao][] = [];
         for (const [arquivo, e0] of this.registros) {
             if (e0.fim || proprios.has(e0.pid) || Date.now() - e0.inicio.getTime() > IDADE_MAXIMA_MS || !vivo(e0.pid)) { continue; }
             this.ler(arquivo); // o fim pode ter chegado antes do aviso do watcher
             const e = this.registros.get(arquivo)!;
             if (e.fim) { continue; }
+            candidatos.push([arquivo, e]);
+            // Só aparece (e segura a fila) depois que o Windows confirma que o PID ainda é o do script.
+            if (!this.conferidos.get(arquivo)?.ok) { continue; }
             const r = antes.get(arquivo) ?? { arquivo, exec: e, ultimaAtividade: e.inicio.getTime() };
             r.exec = e;
             this.lerEtapa(r);
@@ -104,6 +120,45 @@ export class Execucoes implements vscode.Disposable {
         this.rodando = agora;
         if (terminou && !this.vivadoRodando()) { this.jobs.proximoDaFila(); }
         if (terminou || agora.length) { this.mudou.fire(); }
+        const novo = candidatos.some(([a]) => !this.conferidos.has(a));
+        if (candidatos.length && (novo || Date.now() - this.ultimaConferencia > 5000)) { this.conferir(candidatos); }
+    }
+
+    /**
+     * Confere os registros sem fim pelo Windows (um powershell só para todos, a cada 5 s enquanto houver
+     * algum): o PID pode ter sido reusado por outro processo depois que o script morreu (criado depois
+     * do início do registro), ou ser o terminal do usuário, vivo depois de um Ctrl+C (sem filhos por
+     * SEM_FILHOS_MS). Nos dois casos o registro deixa de contar como rodando.
+     */
+    private conferir(candidatos: [string, Execucao][]) {
+        if (this.conferindo) { return; }
+        this.conferindo = true;
+        this.ultimaConferencia = Date.now();
+        const pids = [...new Set(candidatos.map(([, e]) => e.pid))];
+        const filtro = pids.map(p => `ProcessId=${p} or ParentProcessId=${p}`).join(' or ');
+        cp.execFile('powershell.exe', ['-NoProfile', '-Command',
+            `Get-CimInstance Win32_Process -Filter '${filtro}' | ForEach-Object { '{0} {1} {2}' -f $_.ProcessId, $_.ParentProcessId, ` +
+            `[long]($_.CreationDate.ToUniversalTime() - [datetime]'1970-01-01').TotalMilliseconds }`],
+            { windowsHide: true }, (err, stdout) => {
+                this.conferindo = false;
+                if (err) { return; }
+                const procs = String(stdout).split(/\r?\n/).map(l => l.trim().split(/\s+/).map(Number)).filter(v => v.length === 3 && !v.some(isNaN));
+                const agora = Date.now();
+                for (const [arquivo, e] of candidatos) {
+                    const proc = procs.find(([pid]) => pid === e.pid);
+                    const c = this.conferidos.get(arquivo) ?? { ok: false };
+                    if (!proc || proc[2] > e.inicio.getTime() + 5000) {
+                        c.ok = false;
+                    } else if (procs.some(([pid, pai]) => pai === e.pid && pid !== e.pid)) {
+                        c.ok = true; c.semFilhosDesde = undefined;
+                    } else {
+                        c.semFilhosDesde ??= agora;
+                        c.ok = agora - c.semFilhosDesde < SEM_FILHOS_MS;
+                    }
+                    this.conferidos.set(arquivo, c);
+                }
+                this.atualizar();
+            });
     }
 
     /** Etapa: última linha reconhecida nos 64 KB finais do vivado.log, relidos só quando ele cresce. */

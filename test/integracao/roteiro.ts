@@ -299,9 +299,10 @@ export async function run(): Promise<void> {
             fs.rmSync(copia, { recursive: true, force: true });
             fs.cpSync(path.join(raiz, 'software', 'apps', 'leds'), path.join(copia, 'so_na_copia_f4'), { recursive: true });
             const c = vscode.workspace.getConfiguration('riscv');
-            const antes = c.inspect<string>('pastaApps')?.globalValue;
+            // No workspace: o .vscode/settings.json do processador (se existir) vence a configuração global.
+            const antes = c.inspect<string>('pastaApps')?.workspaceValue;
             try {
-                await c.update('pastaApps', copia, vscode.ConfigurationTarget.Global);
+                await c.update('pastaApps', copia, vscode.ConfigurationTarget.Workspace);
                 assert.deepEqual(avisosDeCaminho(raiz, contrato), []);
                 const lista = await jobs.run({ script: 'software/build_sw.ps1', args: ['-List'], vivado: false, ferramentas: ['gcc'] });
                 assert.deepEqual(lista.linhas.map(l => l.trim()).filter(l => l), ['so_na_copia_f4']);
@@ -309,7 +310,7 @@ export async function run(): Promise<void> {
                 assert.equal(r.codigo, 0);
                 await ate(() => estado.apps.includes('so_na_copia_f4'), 3000, 'a lista de programas não acompanhou a configuração');
             } finally {
-                await c.update('pastaApps', antes, vscode.ConfigurationTarget.Global);
+                await c.update('pastaApps', antes, vscode.ConfigurationTarget.Workspace);
                 fs.rmSync(copia, { recursive: true, force: true });
                 fs.rmSync(path.join(raiz, 'software', 'build', 'so_na_copia_f4'), { recursive: true, force: true });
             }

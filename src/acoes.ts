@@ -13,7 +13,7 @@ import { Estado } from './estado';
 import { ambiente, projetoVivado } from './config';
 import { temRecurso } from './descritor';
 import { estimativaCurta, JobResult, JobRunner } from './jobs';
-import { decodificarCp850, erroBuildSw, erroPowerShell, linhas, Ocupacao, ocupacaoBuildSw, ResultadoPlaca, resultadoPlaca, resultadoTroca } from './parse';
+import { decodificarCp850, erroBuildSw, erroPowerShell, linhas, Ocupacao, ocupacaoBuildSw, ResultadoPlaca, resultadoPlaca, resultadoTroca, timingDoResumo } from './parse';
 import { dataCurta, textoOcupacao, textoTiming } from './textos';
 
 /** Presets de diretivas da "Nova base" (parâmetros do synth.ps1, FLUXO §5). */
@@ -224,6 +224,7 @@ export class Acoes {
                 ?? (r.codigo === 2 ? 'o Vivado falhou (ver a saída)' : undefined));
             return undefined;
         }
+        base.timing ??= timingDoResumo(texto); // o resumo.txt recém-escrito pode estar preso (antivírus)
         await this.estado.selecionarBase(base);
         return base;
     }
