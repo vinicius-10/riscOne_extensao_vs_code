@@ -1,7 +1,7 @@
 // Roteiro de integração, rodado dentro do VS Code (Extension Development Host) pelo
 // --extensionTestsPath, com a pasta do processador aberta. Roda scripts de verdade (segundos a ~2 min;
 // nenhuma síntese; nada é gravado na placa) e confere o executor de jobs (F1) e o estado do uso diário
-// (F2). Relatório em $RISCV_RELATORIO; RISCV_ETAPAS=f1 ou f2 roda só uma parte.
+// (F2) e os painéis (F3). Relatório em $RISCV_RELATORIO; RISCV_ETAPAS=f1, f2 ou f3 roda só uma parte.
 // Uso: test/integracao/rodar.ps1 [-Etapas f2]
 import { strict as assert } from 'assert';
 import * as cp from 'child_process';
@@ -10,6 +10,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import type { Api } from '../../src/extension';
 import type { JobSpec } from '../../src/jobs';
+import { linhasComparacao } from '../../src/painel/comparacao';
 import { erroBuildSw, ocupacaoBuildSw, resultadoRunTb } from '../../src/parse';
 
 const relatorio: string[] = [];
@@ -68,6 +69,7 @@ export async function run(): Promise<void> {
 
         if (parte('f1')) { await f1(); }
         if (parte('f2')) { await f2(); }
+        if (parte('f3')) { await f3(); }
     } finally {
         if (process.env.RISCV_RELATORIO) { fs.writeFileSync(process.env.RISCV_RELATORIO, relatorio.join('\n') + '\n'); }
     }
@@ -225,6 +227,34 @@ export async function run(): Promise<void> {
             await acoes.detectarPlaca();
             anotar(`      placa: ${estado.placa.situacao}${estado.placa.detalhe ? ` (${estado.placa.detalhe})` : ''}`);
             assert.ok(['ok', 'nao-encontrada'].includes(estado.placa.situacao));
+        });
+    }
+
+    async function f3() {
+        const { jobs, estado, acoes } = api!;
+        const raiz = vscode.workspace.workspaceFolders![0].uri.fsPath;
+        const abas = () => vscode.window.tabGroups.all.flatMap(g => g.tabs.map(t => t.label));
+
+        await etapa('comparação: historico.csv + implementações da GUI, com área', async () => {
+            const ls = linhasComparacao(raiz, estado.bases);
+            const synth = ls.filter(l => l.fonte === 'synth'), gui = ls.filter(l => l.fonte === 'gui');
+            anotar(`      ${ls.length} linhas: ${synth.length} tags do synth.ps1 (${synth.filter(l => l.chave).length} com checkpoint), ${gui.length} da GUI`);
+            assert.ok(synth.length >= 10 && gui.length > 0);
+            const impl6 = gui.find(l => l.nome === 'impl_6');
+            assert.ok(impl6?.luts && impl6.wns !== undefined && impl6.atualNaGui, 'impl_6 com área, timing e ativa');
+            assert.ok(synth.some(l => l.etapa === 'synth') || synth.some(l => l.etapa.startsWith('route')));
+        });
+
+        await etapa('abas "Comparação de bases" e "Último job"', async () => {
+            await vscode.commands.executeCommand('riscv.compararBases');
+            await esperar(500);
+            assert.ok(abas().includes('Comparação de bases'), `abas: ${abas().join(', ')}`);
+            assert.equal(await acoes.compilar('leds'), true);
+            await vscode.commands.executeCommand('riscv.verUltimoJob');
+            await esperar(500);
+            assert.ok(abas().includes('Último job'), `abas: ${abas().join(', ')}`);
+            assert.equal(jobs.ultimo?.nome, 'build_sw');
+            assert.ok(jobs.ultimo?.linhas.length, 'linhas do último job guardadas');
         });
     }
 }

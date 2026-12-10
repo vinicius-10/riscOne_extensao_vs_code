@@ -10,7 +10,7 @@
 param(
     [string]$Processador = 'D:\valuc\tcc\processador_riscV',
     [string]$Code = "$env:LOCALAPPDATA\Programs\Microsoft VS Code\bin\code.cmd",
-    # f1, f2 ou os dois separados por vírgula (padrão: todas as etapas).
+    # f1, f2, f3 ou várias separadas por vírgula (padrão: todas as etapas).
     [string]$Etapas = ''
 )
 $ErrorActionPreference = 'Stop'
