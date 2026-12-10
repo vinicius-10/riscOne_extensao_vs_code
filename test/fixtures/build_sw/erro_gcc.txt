@@ -1,0 +1,26 @@
+C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\apps\erro_c\main.c: In function 'main':
+C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\apps\erro_c\main.c:2:13: error: 'y' undeclared (first use in this function)
+    2 |     int x = y + 1;
+      |             ^
+C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\apps\erro_c\main.c:2:13: note: each undeclared identifier is reported only once for each function it appears in
+C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\apps\erro_c\main.c:3:13: error: expected ';' before '}' token
+    3 |     return x
+      |             ^
+      |             ;
+    4 | }
+      | ~            
+Run : falhou: riscv-none-elf-gcc.exe -march=rv32i -mabi=ilp32 -Os -g -Wall -Wextra -ffreestanding -nostdlib 
+-nostartfiles -msmall-data-limit=0 -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections 
+-IC:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\common -T 
+C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\common\link.ld -Wl,--gc-sections,--no-
+check-sections,-Map=C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\build\erro_c\erro_
+c.map -o C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\build\erro_c\erro_c.elf 
+C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\common\crt0.S 
+C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\common\libc_min.c 
+C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\apps\erro_c\main.c -lgcc
+No C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\build_sw.ps1:77 caractere:1
++ Run $gcc ($flags + $srcs + @('-lgcc'))
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : Microsoft.PowerShell.Commands.WriteErrorException,Run
+ 

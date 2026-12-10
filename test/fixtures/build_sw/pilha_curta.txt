@@ -1,0 +1,8 @@
+C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\build_sw.ps1 : dados+bss ate 0x320 
+deixam menos de 256 B para a pilha (DMEM = 1024 B)
+No C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\build_sw.ps1:113 caractere:36
++     Write-Error "dados+bss ate 0x$('{0:X}' -f $bssEnd) deixam menos d ...
++                                    ~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : Microsoft.PowerShell.Commands.WriteErrorException,build_sw.ps1
+ 

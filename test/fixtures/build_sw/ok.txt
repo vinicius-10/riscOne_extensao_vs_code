@@ -1,0 +1,2 @@
+leds: codigo 124 B / 4096 B, dados 4 B, dados+bss ate 0x0 (pilha a partir de 0x400)
+saida: D:\valuc\tcc\processador_riscV\software\build\leds

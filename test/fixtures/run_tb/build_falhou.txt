@@ -1,0 +1,7 @@
+tb_program             powershell.exe : D:\valuc\tcc\processador_riscV\software\build_sw.ps1 : Programa nao encontrado: 
+No D:\valuc\tcc\processador_riscV\scripts\run_tb.ps1:121 caractere:9
++         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-P ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (D:\valuc\tcc\pr...ao encontrado: :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

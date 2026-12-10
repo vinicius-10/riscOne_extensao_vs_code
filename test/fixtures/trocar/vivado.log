@@ -1,0 +1,282 @@
+#-----------------------------------------------------------
+# Vivado v2025.2 (64-bit)
+# SW Build 6299465 on Fri Nov 14 19:35:11 GMT 2025
+# IP Build 6300035 on Fri Nov 14 10:48:45 MST 2025
+# SharedData Build 6298862 on Thu Nov 13 04:50:51 MST 2025
+# Start of session at: Wed Dec  9 20:57:54 2026
+# Process ID         : 25564
+# Current directory  : D:/valuc/tcc/processador_riscV/build/programa/leds
+# Command line       : vivado.exe -mode batch -nojournal -log vivado.log -source D:/valuc/tcc/processador_riscV/scripts/trocar_programa.tcl -tclargs D:/valuc/tcc/processador_riscV/build/synth/sem_atrib_base/top_core_routed.dcp program_bytes.mem data.mem bit nosim D:/valuc/tcc/processador_riscV/build/synth/sem_atrib_base
+# Log file           : D:/valuc/tcc/processador_riscV/build/programa/leds/vivado.log
+# Journal file       : 
+# Running On         : notVini
+# Platform           : Windows Server 2016 or Windows 10
+# Operating System   : 26300
+# Processor Detail   : 13th Gen Intel(R) Core(TM) i7-13650HX
+# CPU Frequency      : 2803 MHz
+# CPU Physical cores : 14
+# CPU Logical cores  : 20
+# Host memory        : 25364 MB
+# Swap memory        : 21474 MB
+# Total Virtual      : 46839 MB
+# Available Virtual  : 5202 MB
+#-----------------------------------------------------------
+source D:/valuc/tcc/processador_riscV/scripts/trocar_programa.tcl
+# lassign $argv dcp prog_mem data_mem modo sim dir_base
+# set IMEM_WORDS 1024
+# set DMEM_WORDS 256
+# proc ler_mem {arq} {
+#     set f [open $arq r]
+#     set tokens {}
+#     foreach linha [split [read $f] "\n"] {
+#         regsub {//.*$} $linha {} linha
+#         foreach t [regexp -all -inline {\S+} $linha] {
+#             if {[string index $t 0] eq "@"} { error "$arq: enderecos @ nao suportados" }
+#             lappend tokens [scan $t %x]
+#         }
+#     }
+#     close $f
+#     return $tokens
+# }
+# proc palavras_imem {arq n} {
+#     set t [ler_mem $arq]
+#     if {[llength $t] > $n} { error "$arq: [llength $t] palavras, IMEM tem $n" }
+#     while {[llength $t] < $n} { lappend t 0 }
+#     return $t
+# }
+# proc palavras_dmem {arq n} {
+#     set b [ler_mem $arq]
+#     if {[llength $b] > 4 * $n} { error "$arq: [llength $b] bytes, DMEM tem [expr {4 * $n}]" }
+#     while {[llength $b] < 4 * $n} { lappend b 0 }
+#     set w {}
+#     for {set i 0} {$i < $n} {incr i} {
+#         lappend w [expr {[lindex $b [expr {4*$i}]] | ([lindex $b [expr {4*$i+1}]] << 8) |
+#                          ([lindex $b [expr {4*$i+2}]] << 16) | ([lindex $b [expr {4*$i+3}]] << 24)}]
+#     }
+#     return $w
+# }
+# proc init_hex {palavras base bit nbits} {
+#     set s ""
+#     for {set nib [expr {$nbits / 4 - 1}]} {$nib >= 0} {incr nib -1} {
+#         set v 0
+#         for {set j 3} {$j >= 0} {incr j -1} {
+#             set w [lindex $palavras [expr {$base + 4*$nib + $j}]]
+#             set v [expr {($v << 1) | (($w >> $bit) & 1)}]
+#         }
+#         append s [format %X $v]
+#     }
+#     return "${nbits}'h$s"
+# }
+# proc celulas_mem {padrao} {
+#     set lista {}
+#     foreach c [get_cells -hier -filter "NAME =~ $padrao && PRIMITIVE_GROUP == DMEM && PRIMITIVE_LEVEL == MACRO"] {
+#         set ab [get_property ram_addr_begin $c]
+#         set ae [get_property ram_addr_end $c]
+#         set sb [get_property ram_slice_begin $c]
+#         set se [get_property ram_slice_end $c]
+#         set off [get_property ram_offset $c]
+#         if {$off ne "" && $off != 0} { error "$c: ram_offset = $off nao suportado" }
+#         switch [get_property REF_NAME $c] {
+#             RAM64M {
+#                 if {$ae - $ab != 63 || $se - $sb > 2} { error "$c: faixa inesperada $ab..$ae / $sb..$se" }
+#                 set portas {INIT_A INIT_B INIT_C}
+#                 for {set b $sb} {$b <= $se} {incr b} {
+#                     lappend lista [list $c [lindex $portas [expr {$b - $sb}]] $ab $b 64]
+#                 }
+#             }
+#             RAM256X1S {
+#                 if {$ae - $ab != 255 || $se != $sb} { error "$c: faixa inesperada $ab..$ae / $sb..$se" }
+#                 lappend lista [list $c INIT $ab $sb 256]
+#             }
+#             default { error "$c: primitiva [get_property REF_NAME $c] nao suportada" }
+#         }
+#     }
+#     return $lista
+# }
+# proc conferir_cobertura {nome lista nwords} {
+#     array set cob {}
+#     foreach e $lista {
+#         lassign $e c p base bit nbits
+#         for {set a $base} {$a < $base + $nbits} {incr a} {
+#             if {[info exists cob($a,$bit)]} { error "$nome: endereco $a bit $bit em duas celulas" }
+#             set cob($a,$bit) 1
+#         }
+#     }
+#     set faltam 0
+#     for {set a 0} {$a < $nwords} {incr a} {
+#         for {set b 0} {$b < 32} {incr b} { if {![info exists cob($a,$b)]} { incr faltam } }
+#     }
+#     if {$faltam || [array size cob] != $nwords * 32} {
+#         error "$nome: cobertura incompleta ($faltam bits sem celula, [array size cob] cobertos)"
+#     }
+#     puts "TROCA: $nome: [llength [lsort -unique [lmap e $lista {lindex $e 0}]]] celulas cobrem $nwords x 32 bits"
+# }
+# proc diferencas {lista palavras} {
+#     set n 0
+#     foreach e $lista {
+#         lassign $e c p base bit nbits
+#         if {[string toupper [get_property $p $c]] ne [string toupper [init_hex $palavras $base $bit $nbits]]} { incr n }
+#     }
+#     return $n
+# }
+# proc ffs_instr {} {
+#     set lista {}
+#     foreach f [get_cells -hier -filter {NAME =~ *search_inst/instr_reg_reg* && REF_NAME =~ FD*}] {
+#         if {![regexp {instr_reg_reg\[(\d+)\]} $f -> b]} { error "$f: bit nao identificado" }
+#         lappend lista [list $f $b]
+#     }
+#     set bits [lsort -unique -integer [lmap e $lista {lindex $e 1}]]
+#     if {[llength $bits] != 32} { error "instr_reg: [llength $bits] bits encontrados, esperado 32" }
+#     puts "TROCA: instr_reg: [llength $lista] FFs (32 bits)"
+#     return $lista
+# }
+# proc ffs_diferencas {ffs w0} {
+#     set n 0
+#     foreach e $ffs {
+#         lassign $e f b
+#         if {[get_property INIT $f] ne "1'b[expr {($w0 >> $b) & 1}]"} { incr n }
+#     }
+#     return $n
+# }
+# set t0 [clock milliseconds]
+# open_checkpoint $dcp
+Command: open_checkpoint D:/valuc/tcc/processador_riscV/build/synth/sem_atrib_base/top_core_routed.dcp
+
+Starting open_checkpoint Task
+
+Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.083 . Memory (MB): peak = 316.832 ; gain = 0.164
+INFO: [Device 21-403] Loading part xc7a100tcsg324-1
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.042 . Memory (MB): peak = 758.504 ; gain = 0.000
+INFO: [Netlist 29-17] Analyzing 355 Unisim elements for replacement
+INFO: [Netlist 29-28] Unisim Transformation completed in 1 CPU seconds
+INFO: [Project 1-479] Netlist was created with Vivado 2025.2
+INFO: [Project 1-570] Preparing netlist for logic optimization
+Read ShapeDB Complete: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.017 . Memory (MB): peak = 854.918 ; gain = 0.551
+INFO: [Timing 38-478] Restoring timing data from binary archive.
+INFO: [Timing 38-479] Binary timing data restore complete.
+INFO: [Project 1-856] Restoring constraints from binary archive.
+INFO: [Constraints 18-5170] The checkpoint was created with non-default parameter values which do not match the current Vivado settings.  Mismatching parameters are:
+  general.maxThreads
+INFO: [Project 1-853] Binary constraint restore complete.
+INFO: [Designutils 20-5722] Start Reading Physical Databases.
+Reading placement.
+Read Netlist Cache: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.003 . Memory (MB): peak = 1471.453 ; gain = 0.000
+Reading placer database...
+Read Device Cache: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.011 . Memory (MB): peak = 1471.453 ; gain = 0.000
+Read PlaceDB: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.002 . Memory (MB): peak = 1471.453 ; gain = 0.000
+Read placeStorage: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.138 . Memory (MB): peak = 1471.453 ; gain = 0.000
+Read PulsedLatchDB: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00 . Memory (MB): peak = 1471.453 ; gain = 0.000
+Reading routing.
+Read RouteStorage: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.061 . Memory (MB): peak = 1471.453 ; gain = 0.000
+Read Physdb Files: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.256 . Memory (MB): peak = 1471.453 ; gain = 0.000
+Restored from archive | CPU: 0.000000 secs | Memory: 0.000000 MB |
+Finished XDEF File Restore: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.339 . Memory (MB): peak = 1471.453 ; gain = 4.953
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.002 . Memory (MB): peak = 1471.453 ; gain = 0.000
+INFO: [Project 1-111] Unisim Transformation Summary:
+  A total of 222 instances were transformed.
+  RAM256X1S => RAM256X1S (MUXF7(x2), MUXF8, RAMS64E(x4)): 32 instances
+  RAM32M => RAM32M (RAMD32(x6), RAMS32(x2)): 10 instances
+  RAM32X1D => RAM32X1D (RAMD32(x2)): 4 instances
+  RAM64M => RAM64M (RAMD64E(x4)): 176 instances
+
+INFO: [Project 1-604] Checkpoint was created with Vivado v2025.2 (64-bit) build 6299465
+open_checkpoint: Time (s): cpu = 00:00:31 ; elapsed = 00:00:40 . Memory (MB): peak = 1471.453 ; gain = 1163.680
+# set t_open [expr {[clock milliseconds] - $t0}]
+# set imem [celulas_mem *search_inst/instr_mem/mem_reg*]
+# set dmem [celulas_mem *data_memory_inst/mem_reg*]
+# conferir_cobertura IMEM $imem $IMEM_WORDS
+TROCA: IMEM: 176 celulas cobrem 1024 x 32 bits
+# conferir_cobertura DMEM $dmem $DMEM_WORDS
+TROCA: DMEM: 32 celulas cobrem 256 x 32 bits
+TROCA: instr_reg: 32 FFs (32 bits)
+# set ffs [ffs_instr]
+# set base_i [palavras_imem [file join $dir_base program_bytes.mem] $IMEM_WORDS]
+# set base_d [palavras_dmem [file join $dir_base data.mem] $DMEM_WORDS]
+# set di [diferencas $imem $base_i]
+# set dd [diferencas $dmem $base_d]
+# set df [ffs_diferencas $ffs [lindex $base_i 0]]
+# puts "TROCA: base vs .mem da base: IMEM $di, DMEM $dd, instr_reg $df INITs diferentes"
+TROCA: base vs .mem da base: IMEM 0, DMEM 0, instr_reg 0 INITs diferentes
+# if {$di || $dd || $df} { error "o checkpoint base nao bate com os .mem da base: mapeamento errado" }
+# set novo_i [palavras_imem $prog_mem $IMEM_WORDS]
+# set novo_d [palavras_dmem $data_mem $DMEM_WORDS]
+# set t1 [clock milliseconds]
+# set mudou 0
+# foreach {lista pal} [list $imem $novo_i $dmem $novo_d] {
+#     foreach e $lista {
+#         lassign $e c p base bit nbits
+#         set v [init_hex $pal $base $bit $nbits]
+#         if {[string toupper [get_property $p $c]] ne $v} { set_property $p $v $c; incr mudou }
+#     }
+# }
+# foreach e $ffs {
+#     lassign $e f b
+#     set v "1'b[expr {([lindex $novo_i 0] >> $b) & 1}]"
+#     if {[get_property INIT $f] ne $v} { set_property INIT $v $f; incr mudou }
+# }
+# set t_set [expr {[clock milliseconds] - $t1}]
+# set di [diferencas $imem $novo_i]
+# set dd [diferencas $dmem $novo_d]
+# set df [ffs_diferencas $ffs [lindex $novo_i 0]]
+# set folhas 0
+# foreach e $imem {
+#     lassign $e c p base bit nbits
+#     set folha [get_cells $c/RAM[string index $p end]]
+#     if {[get_property INIT $folha] ne [get_property $p $c]} { incr folhas }
+# }
+# puts "TROCA: $mudou INITs alterados; leitura de volta: IMEM $di, DMEM $dd, instr_reg $df, folhas IMEM $folhas diferentes"
+TROCA: 544 INITs alterados; leitura de volta: IMEM 0, DMEM 0, instr_reg 0, folhas IMEM 0 diferentes
+# if {$di || $dd || $df || $folhas} { error "leitura de volta nao bate com o programa novo" }
+# if {$modo eq "bit"} {
+#     set t2 [clock milliseconds]
+#     write_bitstream -force top_core.bit
+#     set t_bit [expr {[clock milliseconds] - $t2}]
+#     puts "TROCA: tempos: open_checkpoint [expr {$t_open/1000.0}] s, INIT [expr {$t_set/1000.0}] s, write_bitstream [expr {$t_bit/1000.0}] s"
+#     write_checkpoint -force top_core_trocado.dcp
+# } else {
+#     puts "TROCA: tempos: open_checkpoint [expr {$t_open/1000.0}] s, INIT [expr {$t_set/1000.0}] s (modo check, sem bitstream)"
+# }
+Command: write_bitstream -force top_core.bit
+Attempting to get a license for feature 'Implementation' and/or device 'xc7a100t'
+INFO: [Common 17-349] Got license for feature 'Implementation' and/or device 'xc7a100t'
+Running DRC as a precondition to command write_bitstream
+INFO: [IP_Flow 19-234] Refreshing IP repositories
+INFO: [IP_Flow 19-1704] No user IP repositories specified
+INFO: [IP_Flow 19-2313] Loaded Vivado IP repository 'D:/ProgramFiles/AMDVitis/2025.2/Vivado/data/ip'.
+INFO: [DRC 23-27] Running DRC with 2 threads
+INFO: [Vivado 12-3199] DRC finished with 0 Errors
+INFO: [Vivado 12-3200] Please refer to the DRC report (report_drc) for more information.
+Integrating Hard IP ELF/MEM with the PDI.
+INFO: [Designutils 20-2272] Running write_bitstream with 2 threads.
+Loading data files...
+Loading site data...
+Loading route data...
+Processing options...
+Creating bitmap...
+Creating bitstream...
+Writing bitstream ./top_core.bit...
+INFO: [Vivado 12-1842] Bitgen Completed Successfully.
+INFO: [Common 17-83] Releasing license: Implementation
+10 Infos, 0 Warnings, 0 Critical Warnings and 0 Errors encountered.
+write_bitstream completed successfully
+write_bitstream: Time (s): cpu = 00:00:23 ; elapsed = 00:00:22 . Memory (MB): peak = 2024.207 ; gain = 552.754
+TROCA: tempos: open_checkpoint 40.13 s, INIT 1.544 s, write_bitstream 21.561 s
+INFO: [Timing 38-480] Writing timing data to binary archive.
+Wrote PlaceDB: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 2024.207 ; gain = 0.000
+Wrote PulsedLatchDB: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00 . Memory (MB): peak = 2024.207 ; gain = 0.000
+Writing XDEF routing.
+Write ShapeDB Complete: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.015 . Memory (MB): peak = 2024.207 ; gain = 0.000
+Writing XDEF routing logical nets.
+Writing XDEF routing special nets.
+Wrote RouteStorage: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.070 . Memory (MB): peak = 2024.207 ; gain = 0.000
+Wrote PlaceStorage: Time (s): cpu = 00:00:01 ; elapsed = 00:00:00.185 . Memory (MB): peak = 2024.207 ; gain = 0.000
+Wrote Netlist Cache: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.005 . Memory (MB): peak = 2024.207 ; gain = 0.000
+Wrote Device Cache: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.008 . Memory (MB): peak = 2024.207 ; gain = 0.000
+Write Physdb Complete: Time (s): cpu = 00:00:01 ; elapsed = 00:00:00.289 . Memory (MB): peak = 2024.207 ; gain = 0.000
+INFO: [Common 17-1381] The checkpoint 'D:/valuc/tcc/processador_riscV/build/programa/leds/top_core_trocado.dcp' has been generated.
+# if {$sim eq "sim"} {
+#     write_verilog -force -mode funcsim top_core_funcsim.v
+# }
+# puts "TROCA: OK"
+TROCA: OK
+INFO: [Common 17-206] Exiting Vivado at Wed Dec  9 20:59:13 2026...

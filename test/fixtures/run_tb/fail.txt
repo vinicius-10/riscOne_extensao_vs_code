@@ -1,0 +1,6 @@
+tb_program             FAIL
+    [FAIL] timeout: 200000 ciclos sem chegar em _halt (PC = 0x00000074)
+    STATUS: FAILED
+    log: D:\valuc\tcc\processador_riscV\build\sim\tb_program\simulate.txt
+
+0/1 testbenches passaram

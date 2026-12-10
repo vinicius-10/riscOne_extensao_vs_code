@@ -1,0 +1,8 @@
+D:\valuc\tcc\processador_riscV\software\build_sw.ps1 : Programa nao encontrado: 
+D:\valuc\tcc\processador_riscV\software\apps\nao_existe (use -List)
+No D:\valuc\tcc\processador_riscV\software\build_sw.ps1:45 caractere:33
++ ... $AppDir)) { Write-Error "Programa nao encontrado: $AppDir (use -List) ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : Microsoft.PowerShell.Commands.WriteErrorException,build_sw.ps1
+ 

@@ -1,0 +1,12 @@
+tb_alu
+tb_control_unit
+tb_core
+tb_data_memory
+tb_decoder
+tb_execution
+tb_instruction_fetch
+tb_register_file
+tb_write_back
+tb_program
+tb_autoteste
+tb_netlist_program

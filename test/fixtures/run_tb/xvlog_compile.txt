@@ -1,0 +1,6 @@
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/Users/valuc/AppData/Local/Temp/claude/s/039848708984/scratchpad/xv/quebrado.sv" into library work
+INFO: [VRFC 10-311] analyzing module quebrado
+ERROR: [VRFC 10-4982] syntax error near 'end' [C:/Users/valuc/AppData/Local/Temp/claude/s/039848708984/scratchpad/xv/quebrado.sv:5]
+ERROR: [VRFC 10-8549] SystemVerilog keyword 'end' used in incorrect context [C:/Users/valuc/AppData/Local/Temp/claude/s/039848708984/scratchpad/xv/quebrado.sv:5]
+ERROR: [VRFC 10-2989] 'b' is not declared [C:/Users/valuc/AppData/Local/Temp/claude/s/039848708984/scratchpad/xv/quebrado.sv:2]
+ERROR: [VRFC 10-8530] module 'quebrado' is ignored due to previous errors [C:/Users/valuc/AppData/Local/Temp/claude/s/039848708984/scratchpad/xv/quebrado.sv:1]

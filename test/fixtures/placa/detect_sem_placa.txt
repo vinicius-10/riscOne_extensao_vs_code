@@ -1,0 +1,2 @@
+SEM_PLACA nenhum alvo JTAG encontrado (cabo USB ligado e placa ligada?)
+Placa nao encontrada.

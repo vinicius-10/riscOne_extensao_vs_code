@@ -1,0 +1,10 @@
+base: D:\valuc\tcc\processador_riscV\build\synth\sem_atrib_base\top_core_routed.dcp
+IMEM: 176 celulas cobrem 1024 x 32 bits
+DMEM: 32 celulas cobrem 256 x 32 bits
+instr_reg: 32 FFs (32 bits)
+base vs .mem da base: IMEM 0, DMEM 0, instr_reg 0 INITs diferentes
+544 INITs alterados; leitura de volta: IMEM 0, DMEM 0, instr_reg 0, folhas IMEM 0 diferentes
+tempos: open_checkpoint 40.13 s, INIT 1.544 s, write_bitstream 21.561 s
+OK
+Vivado (troca + write_bitstream): 81,8 s
+bitstream: D:\valuc\tcc\processador_riscV\build\programa\leds\top_core.bit

@@ -1,0 +1,8 @@
+D:\valuc\tcc\processador_riscV\scripts\trocar_programa.ps1 : Checkpoint base nao encontrado: 
+D:\valuc\tcc\processador_riscV\build\synth\nao_existe\top_core_routed.dcp (rode synth.ps1 -Tag nao_existe -SaveDcp)
+No D:\valuc\tcc\processador_riscV\scripts\trocar_programa.ps1:47 caractere:34
++ ... th $Dcp)) { Write-Error "Checkpoint base nao encontrado: $Dcp (rode s ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : Microsoft.PowerShell.Commands.WriteErrorException,trocar_programa.ps1
+ 

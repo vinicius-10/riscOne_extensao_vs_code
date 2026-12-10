@@ -1,0 +1,7 @@
+D:\valuc\tcc\processador_riscV\scripts\run_tb.ps1 : Testbench desconhecido: tb_xyz (use -List)
+No D:\valuc\tcc\processador_riscV\scripts\run_tb.ps1:83 caractere:38
++ ... tains($tb)) { Write-Error "Testbench desconhecido: $tb (use -List)" }
++                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : Microsoft.PowerShell.Commands.WriteErrorException,run_tb.ps1
+ 

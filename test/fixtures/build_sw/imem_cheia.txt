@@ -1,0 +1,17 @@
+D:/ProgramFiles/xpack-riscv-none-elf-gcc-15.2.0-1/bin/../lib/gcc/riscv-none-elf/15.2.0/../../../../riscv-none-elf/bin/ld.exe: C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\build\grande\grande.elf section `.text' will not fit in region `IMEM'
+collect2.exe: error: ld returned 1 exit status
+Run : falhou: riscv-none-elf-gcc.exe -march=rv32i -mabi=ilp32 -Os -g -Wall -Wextra -ffreestanding -nostdlib 
+-nostartfiles -msmall-data-limit=0 -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections 
+-IC:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\common -T 
+C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\common\link.ld -Wl,--gc-sections,--no-
+check-sections,-Map=C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\build\grande\grand
+e.map -o C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\build\grande\grande.elf 
+C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\common\crt0.S 
+C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\common\libc_min.c 
+C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\apps\grande\main.c -lgcc
+No C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\proc\software\build_sw.ps1:77 caractere:1
++ Run $gcc ($flags + $srcs + @('-lgcc'))
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : Microsoft.PowerShell.Commands.WriteErrorException,Run
+ 

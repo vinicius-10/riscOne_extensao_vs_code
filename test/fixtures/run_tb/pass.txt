@@ -1,0 +1,4 @@
+tb_alu                 PASS
+tb_decoder             PASS
+
+2/2 testbenches passaram

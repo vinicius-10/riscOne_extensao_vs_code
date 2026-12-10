@@ -1,0 +1,37 @@
+Tag: perifericos  |  programa: placa  |  pos-roteamento  |  2.8 min
+Timing: periodo 10 ns | WNS -0,413 ns | TNS -1,019 ns | endpoints violando 7 | WHS 0,383 ns | Fmax estimada 96 MHz
+Area: LUTs 1442 (LUTRAM 172) | FFs 98 | BRAM 0 | DSP 0 | F7 282 | F8 42
+Consumo (estimativa vetorless): total 0.150 W | dinamico 0.053 W | estatico 0.097 W (ver power.rpt)
+Latches inferidos: 0 | CRITICAL WARNINGs: 0
+Methodology: 2 regras violadas (ver methodology.rpt)
+   HPDR-1 [Warning] Port pin direction inconsistency: 4
+   TIMING-18 [Warning] Missing input or output delay: 74
+
+Piores caminhos (setup):
+1. slack -0,413 ns | atraso 10,004 ns (logica 2,698 / roteamento 7,306) | niveis 10 (CARRY4=2 LUT4=3 LUT6=2 MUXF7=2 RAMD32=1)
+   de:   core_inst/search_inst/instr_reg_reg[20]/C
+   para: core_inst/search_inst/instr_reg_reg[17]/D
+2. slack -0,271 ns | atraso 9,862 ns (logica 2,751 / roteamento 7,111) | niveis 10 (CARRY4=2 LUT4=3 LUT6=2 MUXF7=2 RAMD32=1)
+   de:   core_inst/search_inst/instr_reg_reg[20]/C
+   para: core_inst/search_inst/instr_reg_reg[16]/D
+3. slack -0,204 ns | atraso 9,85 ns (logica 2,695 / roteamento 7,155) | niveis 10 (CARRY4=2 LUT4=3 LUT6=2 MUXF7=2 RAMD32=1)
+   de:   core_inst/search_inst/instr_reg_reg[20]/C
+   para: core_inst/search_inst/instr_reg_reg[15]/D
+4. slack -0,053 ns | atraso 9,733 ns (logica 2,388 / roteamento 7,345) | niveis 11 (CARRY4=3 LUT5=1 LUT6=6 RAMD32=1)
+   de:   core_inst/search_inst/instr_reg_reg[15]/C
+   para: core_inst/decoder_inst/register_file_inst/register_file_reg_r1_0_31_24_29/RAMC_D1/I
+5. slack -0,028 ns | atraso 9,792 ns (logica 2,388 / roteamento 7,404) | niveis 11 (CARRY4=3 LUT3=1 LUT5=1 LUT6=5 RAMD32=1)
+   de:   core_inst/search_inst/instr_reg_reg[15]/C
+   para: core_inst/decoder_inst/register_file_inst/register_file_reg_r1_0_31_6_11/RAMA/I
+
+Pior folga por familia (ns; detalhe em familias_det.txt):
+   familia                 folga  niv  atraso  logica    rota  origem -> destino
+   proximo_pc             -0.413   10  10.004   2.698   7.306  core_inst/search_inst/instr_reg_reg[20]/C -> core_inst/search_inst/instr_reg_reg[17]/D
+   pc_com_leitura_rf      -0.413   10  10.004   2.698   7.306  core_inst/search_inst/instr_reg_reg[20]/C -> core_inst/search_inst/instr_reg_reg[17]/D
+   pc_sem_leitura_rf       2.767    5   7.323   1.896   5.427  core_inst/search_inst/instr_reg_reg[6]/C -> core_inst/search_inst/pc_reg_reg[24]/D
+   rf_via_ram_dados        0.060   12   9.618   3.089   6.529  core_inst/search_inst/instr_reg_reg[2]/C -> core_inst/decoder_inst/register_file_inst/register_file_reg_r2_0_31_6_11/RAMA_D1/I
+   rf_sem_ram_dados       -0.053   11   9.733   2.388   7.345  core_inst/search_inst/instr_reg_reg[15]/C -> core_inst/decoder_inst/register_file_inst/register_file_reg_r1_0_31_24_29/RAMC_D1/I
+   store_ram_dados         1.028    7   8.165   1.838   6.327  core_inst/search_inst/instr_reg_reg[15]/C -> core_inst/data_memory_inst/mem_reg_0_255_21_21/RAMS64E_A/WE
+   mmio_saidas             1.269    7   8.526   2.072   6.454  core_inst/search_inst/instr_reg_reg[15]/C -> core_inst/data_memory_inst/io_out0_o_reg[10]/CE
+
+Area por modulo: util_hier.rpt | caminhos: timing.rpt, paths.rpt, familias_det.txt | log: vivado.log

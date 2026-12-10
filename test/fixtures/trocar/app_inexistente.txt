@@ -1,0 +1,8 @@
+base: D:\valuc\tcc\processador_riscV\build\synth\sem_atrib_base\top_core_routed.dcp
+powershell.exe : D:\valuc\tcc\processador_riscV\software\build_sw.ps1 : Programa nao encontrado: 
+No D:\valuc\tcc\processador_riscV\scripts\trocar_programa.ps1:62 caractere:5
++     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path  ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (D:\valuc\tcc\pr...ao encontrado: :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
