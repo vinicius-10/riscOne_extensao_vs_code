@@ -394,8 +394,15 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
     com o Vivado ocupado, lote até o fim, lote cancelado no place sem órfãos e rodado de novo, GUI sem
     ponte recusada, run pela ponte até o fim e run morta por fora (a extensão solta em ~1 min). Tudo
     passou de primeira; resultados em `2026-12-10-testes-ponte.md`
+  - [x] teste à mão pelo usuário (F5): ponte carregada pelo `Vivado_init.tcl`, cancelar pela
+    notificação e escolher de novo (reinicia a run fantasma sozinha), "Usar como base"; a base rodada
+    passou a entrar em Recentes ao terminar
   - [x] casos extremos da extensão (`test/integracao/caos.ps1`): fechar ou derrubar o VS Code no meio
     de um job deixava o Vivado órfão e invisível. Corrigido com o kill síncrono no `dispose` e com o
     "Vivado órfão", que segura a fila e oferece "Refazer o resumo"
 - [ ] Mudança 7 nos scripts do processador (memórias no descritor; quando for mudar as memórias)
-- [ ] F6
+- [x] F6: `npm run package` gera o `.vsix` (com `vscode:prepublish`); README de instalação e uso
+  (configurações, extensão de Verilog recomendada, ponte). A ponte é copiada na ativação para a pasta
+  global da extensão (caminho fixo entre versões), e o comando "Carregar a ponte sempre que o Vivado
+  abrir" põe a linha dela no `%APPDATA%\Xilinx\Vivado\Vivado_init.tcl` (troca a de uma ponte antiga).
+  Conferido instalando o `.vsix` num perfil temporário: ativa na pasta do processador e copia a ponte
