@@ -10,7 +10,8 @@
 param(
     [string]$Processador = 'D:\valuc\tcc\processador_riscV',
     [string]$Code = "$env:LOCALAPPDATA\Programs\Microsoft VS Code\bin\code.cmd",
-    # f1, f2, f3, f4, f5 ou várias separadas por vírgula (padrão: f1 a f4; a f5 roda uma síntese real).
+    # f1 a f6 ou várias separadas por vírgula (padrão: f1 a f4). A f5 roda uma síntese real; a f6 roda
+    # implementações da GUI em lote e pela ponte, numa GUI do Vivado que ela abre e fecha (~20 min).
     [string]$Etapas = ''
 )
 $ErrorActionPreference = 'Stop'

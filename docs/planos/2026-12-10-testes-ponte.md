@@ -66,6 +66,29 @@ Observações:
 5. **Acompanhamento**: pelo `estado <run>` da ponte (etapa e progresso) ou pelos marcadores `.rst`
    da pasta da run. A base aparece quando surge o `top_core_routed.dcp` (o watcher já existe).
 
+## Extensão rodando implementações com o Vivado de verdade
+
+Etapa opt-in `f6` do roteiro de integração (`test/integracao/rodar.ps1 -Etapas f6`, ~20 min). Ela chama
+o `rodarImplGui` da extensão, o mesmo de escolher uma implementação "precisa rodar" na busca de bases.
+As mensagens são anotadas e respondidas sem botão, e o "Rodar assim mesmo" (synth desatualizado) é
+recusado: o roteiro nunca força o `synth_1`. A GUI é aberta e fechada pelo próprio roteiro. Outra
+sessão rodava um Vivado em lote de outro projeto ao mesmo tempo. Ele não atrapalhou: não é GUI nem
+roda uma run deste projeto.
+
+| Caso | Resultado |
+| :-- | :-- |
+| GUI fechada, mas um job com Vivado rodando (`-Detect`) | Recusa na hora, com "O Vivado está ocupado (programar_placa)", e não entra na fila. |
+| Lote até o fim (`impl_33`, Flow_RuntimeOptimized) | 1:40. A árvore mostra a etapa de `link_design` a `report_power`. O job sai com código 0 e `RESULTADO ok …` (a saída atravessa o `vivado.bat` e o `.ps1`). A base volta com o timing. |
+| Lote cancelado no `place_design` (`impl_9`) | "cancelado" e, 10 s depois, nenhum processo sobra: nem o `runme` (cmd, cscript) nem o `vivado.exe` e o `vrs.exe` do lote. O `taskkill /T` do job alcança tudo, porque em lote o `launch_runs` cria a run como neta do Vivado. |
+| Lote de novo depois do cancelar | Reseta e roda até o fim (3:27). |
+| GUI abrindo, ponte ainda não carregada | `gui_sem_ponte` com o PID da GUI: não roda em lote. |
+| Run pela ponte (`impl_20`, NetDelay_low) | Batimento em ~30 s depois de abrir a GUI. A run roda na GUI (6:37) e vira base. |
+| Run pela ponte morta por fora no meio (árvore do `runme`) | A extensão solta em 58 s com "parou sem terminar". A GUI fica com a run em `Running Design Initialization...` (o fantasma do caso 13). |
+| Lote com a run fantasma (GUI fechada) | O `rodar_run.tcl` reseta e roda até o fim (1:46, código 0). |
+
+Não coberto pelo roteiro: o botão Cancelar da notificação da ponte, que precisa de um clique. Ele mata
+a mesma árvore do caso "morta por fora".
+
 ## Extensão: casos extremos
 
 Roteiro opt-in `test/integracao/caos.ps1`, ~10 min. Ele usa um VS Code de teste com perfil temporário e

@@ -390,7 +390,10 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
     `src/ponte.ts` com testes de unidade (pedido com ponte de mentira, escolha do caminho com as linhas
     de comando reais, fim e etapa pela pasta da run). "Rodando impl_N…" na árvore Bases, notificação
     com a etapa e cancelar; no fim, "Usar como base"
-  - [ ] testar com o Vivado de verdade: ponte, lote, GUI sem ponte, cancelar
+  - [x] com o Vivado de verdade (etapa f6 do roteiro, `rodar.ps1 -Etapas f6`, ~20 min): lote recusado
+    com o Vivado ocupado, lote até o fim, lote cancelado no place sem órfãos e rodado de novo, GUI sem
+    ponte recusada, run pela ponte até o fim e run morta por fora (a extensão solta em ~1 min). Tudo
+    passou de primeira; resultados em `2026-12-10-testes-ponte.md`
   - [x] casos extremos da extensão (`test/integracao/caos.ps1`): fechar ou derrubar o VS Code no meio
     de um job deixava o Vivado órfão e invisível. Corrigido com o kill síncrono no `dispose` e com o
     "Vivado órfão", que segura a fila e oferece "Refazer o resumo"
