@@ -288,9 +288,9 @@ export class Acoes {
     /**
      * Roda uma implementação da GUI que ainda não tem checkpoint roteado: quem roda é sempre o Vivado, pela
      * ponte na GUI aberta ou num Vivado em lote com a GUI fechada; recusa quando seriam dois Vivados no
-     * projeto. Acompanha pela pasta da run e, no fim, oferece usar a base nova.
+     * projeto. Acompanha pela pasta da run e, no fim, oferece usar a base nova (que devolve).
      */
-    async rodarImplGui(run: string) {
+    async rodarImplGui(run: string): Promise<Base | undefined> {
         const xpr = projetoVivado(this.raiz);
         if (!xpr || !/^[A-Za-z0-9_]+$/.test(run)) {
             vscode.window.showWarningMessage(xpr ? `Nome de implementação inválido: ${run}.` : 'Projeto do Vivado não configurado.');
@@ -352,8 +352,11 @@ export class Acoes {
                 vscode.window.showWarningMessage(`${run} terminou em ${duracao(segundos)}, mas o checkpoint roteado não apareceu na pasta da run.`);
                 return;
             }
-            const esc = await vscode.window.showInformationMessage(`${run} rodou em ${duracao(segundos)}: ${textoTiming(base.timing)}.`, 'Usar como base');
-            if (esc) { await this.estado.selecionarBase(base); }
+            // Sem esperar a notificação: o "Rodando…" da árvore sai agora, não quando ela for fechada.
+            const b = base;
+            vscode.window.showInformationMessage(`${run} rodou em ${duracao(segundos)}: ${textoTiming(b.timing)}.`, 'Usar como base')
+                .then(esc => { if (esc) { this.estado.selecionarBase(b); } });
+            return b;
         } finally {
             clearInterval(timer);
             this.estado.rodandoImpl = undefined;
