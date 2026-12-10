@@ -447,8 +447,10 @@ Com `-Sim`, linhas `netlist: [PASS] ...` e no fim `Simulacao do netlist: PASS` o
 
 ## 7. Implementações da GUI do Vivado (`-Run impl_N`)
 
-O usuário cria implementações na GUI, cada uma com uma estratégia. A extensão **só lê**; nunca altera o
-`.xpr` nem nada em `vivado/processador_riscV.runs/`.
+O usuário cria implementações na GUI, cada uma com uma estratégia. A extensão **só lê** o `.xpr` e
+`vivado/processador_riscV.runs/`; nunca escreve neles. A única exceção é rodar uma implementação que
+ainda não tem checkpoint: quem reseta e roda a run é o **próprio Vivado**, a pedido da extensão (ponte na
+GUI aberta ou Vivado em lote com a GUI fechada; ver §7.1).
 
 - **Descobrir:** subpastas `<projeto>.runs/<nome>/` (§1; padrão `vivado/processador_riscV.runs/`) que contêm `top_core_routed.dcp`
   (ou `top_core_postroute_physopt.dcp`). Nem todas se chamam `impl_N` (ex.: `maior_esforco`); pastas
@@ -461,6 +463,57 @@ O usuário cria implementações na GUI, cada uma com uma estratégia. A extens�
 - **Timing:** `runs/<nome>/top_core_timing_summary_routed.rpt` (bloco "Design Timing Summary", mesmo
   formato que o `synth.ps1` interpreta: primeira linha numérica depois do cabeçalho; WNS é o 1º número).
 - **Bitstream da própria GUI:** `runs/<nome>/top_core.bit` (só existe se o usuário gerou na GUI).
+
+### 7.1 Rodar uma implementação sem checkpoint (ponte com a GUI, desde 10/12/2026)
+
+Implementações que existem no `.xpr` mas não têm checkpoint roteado aparecem como "precisa rodar". Ao
+escolher uma, a extensão pede ao **Vivado** que rode a run; ela nunca escreve no projeto. Os dois Tcl
+ficam no repositório da extensão (`tcl/`), não no do processador. Testes que levaram a este desenho:
+`docs/planos/2026-12-10-testes-ponte.md`.
+
+**Ponte (`tcl/ponte_vivado.tcl`)**, carregada pelo usuário na GUI (Tools > Run Tcl Script, ou uma linha
+`source` no `Vivado_init.tcl`; só age no modo GUI). Conversa por arquivos em
+`<raiz>/build/ponte_vivado/` (a raiz é a pasta acima da do `.xpr`; `build/` é ignorado pelo git):
+
+| Arquivo | Quem escreve | Conteúdo |
+|---|---|---|
+| `ponte-<pid>.txt` | ponte, a cada 1 s (via `.tmp` + rename) | `pid <n>`, `projeto <dir>/<nome>.xpr` (barras `/`), `hora <ms>` |
+| `pedido-<id>.txt` | extensão (via `.tmp` + rename) | uma linha: `ping` \| `estado <run>` \| `rodar <run> [forcar] [reiniciar]` |
+| `resposta-<id>.txt` | ponte (via `.tmp` + rename) | resultado; a extensão lê e apaga |
+
+- A ponte reivindica o pedido renomeando para `pedido-<id>.txt.<pid>` (com duas GUIs só uma executa) e
+  descarta pedidos com mais de 30 s. Se ninguém reivindicar em ~10 s, a extensão apaga o próprio pedido
+  (apagou = ninguém pegou; não achou = uma ponte pegou, continua esperando a resposta).
+- Nome de run só com `[A-Za-z0-9_]` (o `get_runs` aceita curinga).
+- Respostas: `ok ponte 1 pid <n> projeto <xpr>`; `ok` + uma linha `run_info` do `synth_1` + uma da run;
+  `ok lancado <run_info>`; `erro <codigo> [...]` com código `ja_rodando`, `synth_desatualizado`,
+  `run_invalido`, `run_inexistente`, `comando_desconhecido` ou `tcl <mensagem>`.
+- `run_info`: `<run> status {<STATUS>} progress <N>% needs_refresh <0|1>`.
+- `rodar`: recusa `ja_rodando` (STATUS com Running/Queued) sem `reiniciar`; recusa `synth_desatualizado`
+  (synth_1 com NEEDS_REFRESH ou progresso ≠ 100%) sem `forcar`; reseta se STATUS ≠ "Not started"; depois
+  `launch_runs <run> -jobs 4`. A GUI mostra a execução em Design Runs.
+
+**Lote (`tcl/rodar_run.tcl`)**, só com a GUI fechada: `vivado -mode batch -source rodar_run.tcl -tclargs
+<xpr> <run> [forcar]` abre o projeto, aplica as mesmas recusas da ponte (sem `reiniciar`: a extensão já
+conferiu que nenhum processo roda a run), reseta se preciso, `launch_runs` e `wait_on_run`. Última linha
+`RESULTADO ok` ou `RESULTADO erro <codigo> [...]` (mesmos códigos da ponte); o código de saída não é
+confiável através do `vivado.bat`.
+
+**Qual caminho** (decidido uma vez, com os processos via `Get-CimInstance Win32_Process`):
+
+1. Algum processo com `<pasta runs>/<run>/runme.bat` na linha de comando → já está rodando (recusa).
+2. Duas ou mais pontes vivas no mesmo `.xpr` → recusa (duas GUIs no projeto).
+3. Uma GUI (`vivado.exe` sem `-mode batch|tcl`) cujo pid não tem `ponte-<pid>.txt` → recusa e explica
+   como carregar a ponte (rodar em lote com a GUI aberta = dois Vivados no projeto).
+4. GUI com `ponte-<pid>.txt` velho (mais de 3 s) → ponte ocupada, tentar de novo.
+5. Uma ponte viva no `.xpr` → `rodar` pela ponte (com `reiniciar` se o STATUS diz Running sem processo:
+   fantasma de um Vivado morto).
+6. Nenhuma GUI → lote.
+
+**Acompanhar:** marcadores em `runs/<run>/` com data posterior ao lançamento: `.vivado.begin.rst` (início),
+`.vivado.end.rst` (terminou bem), `.vivado.error.rst` (falhou); a etapa sai das linhas `Command:` do
+`runme.log`. Sem marcador final e sem processo rodando o `runme.bat` = a execução morreu. O checkpoint
+novo aparece pela descoberta de bases (watcher de `runs/*/*.dcp`).
 
 ---
 
@@ -544,7 +597,8 @@ Código 0 se gerou sem erros, 1 caso contrário. Pode virar um botão "Compilar 
 ## 10. Regras do repositório do processador que a extensão herda
 
 - **Nunca** escrever em `vivado/processador_riscV.xpr`, `vivado/processador_riscV.runs/`, `.cache`, `.sim`,
-  `.hw`, `.ip_user_files`. Só leitura.
+  `.hw`, `.ip_user_files`. Só leitura. Exceção: rodar uma implementação da GUI sem checkpoint, sempre pelo
+  próprio Vivado (`reset_run`/`launch_runs`) e nunca com dois Vivados no mesmo projeto (§7.1).
 - Instalar `.mem` para a placa/GUI só pelo `build_sw.ps1 -Install` (ele faz backup) e só por ação
   explícita do usuário (sobrescreve o que a GUI usa e invalida a conferência do `-Run impl_N`).
 - `build/` e `software/build/` são saída, ignorados pelo git.

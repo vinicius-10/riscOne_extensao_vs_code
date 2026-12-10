@@ -16,7 +16,13 @@ arquivos de resultado, códigos de saída, regex para parsear) e o escopo combin
 - Se faltar algo nos scripts (opção, formato de saída), **não editar o repositório do processador
   daqui**: descrever a mudança ao usuário (ela é feita lá, com o `CLAUDE.md` de lá) e atualizar
   `docs/FLUXO_PROCESSADOR.md` junto com o parser.
-- Nunca escrever no `.xpr` nem em `vivado/processador_riscV.runs/` do processador (só leitura).
+- Nunca escrever no `.xpr` nem em `vivado/processador_riscV.runs/` do processador: a extensão só lê esses
+  arquivos. **Exceção (combinada com o usuário em 10/12/2026):** para rodar uma implementação da GUI que
+  ainda não tem checkpoint, a extensão pode pedir ao **próprio Vivado** que resete e rode a run
+  (`reset_run`/`launch_runs`), pela ponte (`tcl/ponte_vivado.tcl`, carregada na GUI aberta) ou, com a GUI
+  fechada, por um Vivado em lote (`tcl/rodar_run.tcl`). Quem mexe no projeto é sempre o Vivado; nunca dois
+  Vivados no mesmo projeto (GUI aberta sem a ponte = recusar). Esses dois Tcl ficam em `tcl/` da extensão,
+  e não nos scripts do processador, porque conversam com a GUI e o projeto dela, não com o fluxo em lote.
 - Testar a extensão pela janela de desenvolvimento (F5, Extension Development Host) com a pasta do
   processador aberta como workspace.
 - Textos da interface, comentários e documentação em português; identificadores em inglês.
