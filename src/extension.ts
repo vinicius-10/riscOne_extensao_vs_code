@@ -1,27 +1,31 @@
 // Interface para os scripts do processador RISC-V (contrato em docs/FLUXO_PROCESSADOR.md).
 // A extensão só descobre, chama os .ps1, mostra a saída e lê os resultados.
-import * as cp from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { acharRaiz, ambiente, configuracaoInicial, escolherPastaApps, escolherProjeto, pastaApps } from './config';
+import { Acoes } from './acoes';
+import { arvoreBases, arvorePlaca, arvoreProcessador, arvoreProgramas, No } from './arvores';
+import { buscarApp, buscarBase } from './busca';
+import { acharRaiz, configuracaoInicial, escolherPastaApps, escolherProjeto, pastaApps, projetoVivado } from './config';
+import { Base, descobrirBases, listarApps, pastaRuns } from './descoberta';
 import { CONTRATO_SEM_DESCRITOR, lerDescritor, situacaoContrato } from './descritor';
-import { JobResult, JobRunner } from './jobs';
-import {
-    decodificarCp850, erroBuildSw, erroPowerShell, linhas, Ocupacao, ocupacaoBuildSw, resultadoPlaca, resultadoRunTb,
-} from './parse';
+import { Estado } from './estado';
+import { JobRunner } from './jobs';
 import { BarraDeStatus, EstadoDescritor } from './statusbar';
+import { Testbenches } from './testes';
 
-/** Devolve o executor de jobs para o roteiro de teste de integração (test/integracao/). */
-export function activate(ctx: vscode.ExtensionContext): { jobs: JobRunner } | undefined {
+/** O que o roteiro de teste de integração (test/integracao/) usa. */
+export interface Api { jobs: JobRunner; estado: Estado; acoes: Acoes; testes: Testbenches }
+
+export function activate(ctx: vscode.ExtensionContext): Api | undefined {
     const raiz = acharRaiz();
     vscode.commands.executeCommand('setContext', 'riscv.ativo', !!raiz);
     if (!raiz) { return undefined; }
 
     // ---- Descritor e versão do contrato (V) ----
     const arqDescritor = path.join(raiz, 'processador.json');
-    let estado: EstadoDescritor = {};
-    const lerEstado = (): EstadoDescritor => {
+    let desc: EstadoDescritor = {};
+    const lerEstadoDescritor = (): EstadoDescritor => {
         if (!fs.existsSync(arqDescritor)) {
             return { bloqueio: situacaoContrato(CONTRATO_SEM_DESCRITOR).motivo };
         }
@@ -29,37 +33,71 @@ export function activate(ctx: vscode.ExtensionContext): { jobs: JobRunner } | un
         if (erro) { return { erro, bloqueio: `processador.json não serve: ${erro}` }; }
         return { descritor, bloqueio: situacaoContrato(descritor!.contrato).motivo };
     };
-    estado = lerEstado();
+    desc = lerEstadoDescritor();
 
-    const jobs = new JobRunner(raiz, ctx.workspaceState, () => estado.bloqueio);
-    const barra = new BarraDeStatus(raiz, jobs, () => estado);
-    const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(raiz, 'processador.json'));
-    const recarregar = () => { estado = lerEstado(); barra.atualizarProcessador(); };
-    watcher.onDidCreate(recarregar); watcher.onDidChange(recarregar); watcher.onDidDelete(recarregar);
-    ctx.subscriptions.push(jobs, barra, watcher,
-        vscode.workspace.onDidChangeConfiguration(e => { if (e.affectsConfiguration('riscv')) { barra.atualizarProcessador(); } }));
+    const jobs = new JobRunner(raiz, ctx.workspaceState, () => desc.bloqueio);
+    const estado = new Estado(ctx.workspaceState);
+    const acoes = new Acoes(raiz, jobs, estado);
+    const testes = new Testbenches(raiz, jobs, estado, acoes);
+    const barra = new BarraDeStatus(raiz, jobs, () => desc, estado);
+    ctx.subscriptions.push(jobs, estado, testes, barra);
 
-    // ---- Ajudantes ----
-    const falhou = async (titulo: string, r: JobResult, detalhe?: string) => {
-        if (r.naoIniciado) { return; }
-        if (r.cancelado) { vscode.window.showWarningMessage(`${titulo}: cancelado.`); return; }
-        const esc = await vscode.window.showErrorMessage(
-            `${titulo}: ${detalhe ?? `falhou (código ${r.codigo})`}.`, 'Mostrar saída');
-        if (esc) { jobs.saida.show(); }
+    // ---- Árvores ----
+    const arvores = {
+        processador: arvoreProcessador(raiz, () => desc),
+        programas: arvoreProgramas(estado),
+        bases: arvoreBases(estado),
+        placa: arvorePlaca(raiz, estado),
     };
-    const listarApps = (): string[] => {
-        const dir = pastaApps(raiz);
-        try {
-            return fs.readdirSync(dir ?? '', { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name)
-                .sort((a, b) => a.localeCompare(b, 'pt-BR'));
-        } catch { return []; }
+    for (const [id, a] of Object.entries(arvores)) {
+        ctx.subscriptions.push(vscode.window.createTreeView(`riscv.${id}`, { treeDataProvider: a }));
+    }
+    estado.onMudou(() => { arvores.programas.atualizar(); arvores.bases.atualizar(); arvores.placa.atualizar(); });
+    const atualizarProcessador = () => { barra.atualizarProcessador(); arvores.processador.atualizar(); };
+
+    // ---- Descoberta e watchers (só atualizam a tela; nada roda sozinho) ----
+    const descobrir = () => {
+        estado.apps = listarApps(pastaApps(raiz));
+        estado.bases = descobrirBases(raiz, projetoVivado(raiz));
+        estado.avisar();
     };
-    const pct = (a: number, b: number) => `${Math.round((100 * a) / b)}%`;
-    const textoOcupacao = (o: Ocupacao) =>
-        `IMEM ${pct(o.codigo, o.imem)} (${o.codigo}/${o.imem} B) · DMEM ${pct(o.fimDados, o.dmem)} (dados+bss até 0x${o.fimDados.toString(16).toUpperCase()} de ${o.dmem} B)`;
+    let adiado: NodeJS.Timeout | undefined;
+    const descobrirLogo = () => { clearTimeout(adiado); adiado = setTimeout(descobrir, 500); };
+    let vigias: vscode.FileSystemWatcher[] = [];
+    const vigiar = () => {
+        vigias.forEach(v => v.dispose());
+        const padroes = [
+            new vscode.RelativePattern(raiz, 'build/synth/*/top_core_routed.dcp'),
+            new vscode.RelativePattern(raiz, 'build/programa/*/top_core.bit'),
+        ];
+        const apps = pastaApps(raiz);
+        if (apps) { padroes.push(new vscode.RelativePattern(apps, '*')); }
+        const xpr = projetoVivado(raiz);
+        if (xpr) { padroes.push(new vscode.RelativePattern(pastaRuns(xpr), '*/*.dcp')); }
+        vigias = padroes.map(p => {
+            const w = vscode.workspace.createFileSystemWatcher(p);
+            w.onDidCreate(descobrirLogo); w.onDidChange(descobrirLogo); w.onDidDelete(descobrirLogo);
+            return w;
+        });
+    };
+    const watcherDescritor = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(raiz, 'processador.json'));
+    const recarregarDescritor = () => { desc = lerEstadoDescritor(); atualizarProcessador(); };
+    watcherDescritor.onDidCreate(recarregarDescritor); watcherDescritor.onDidChange(recarregarDescritor); watcherDescritor.onDidDelete(recarregarDescritor);
+    ctx.subscriptions.push(watcherDescritor, { dispose: () => { clearTimeout(adiado); vigias.forEach(v => v.dispose()); } },
+        vscode.workspace.onDidChangeConfiguration(e => {
+            if (e.affectsConfiguration('riscv.projetoVivado') || e.affectsConfiguration('riscv.pastaApps')) { descobrir(); vigiar(); }
+            if (e.affectsConfiguration('riscv')) { atualizarProcessador(); }
+        }));
 
     // ---- Comandos ----
     const reg = (id: string, fn: (...a: any[]) => unknown) => ctx.subscriptions.push(vscode.commands.registerCommand(id, fn));
+    /** Comandos de programa: o app vem do botão do item (No), de um argumento ou é o ativo. */
+    const comApp = (fn: (app: string) => unknown) => async (x?: string | No) => {
+        const app = (typeof x === 'string' ? x : x?.app) ?? estado.appAtivo;
+        if (!app) { vscode.window.showWarningMessage('Nenhum programa na pasta de programas (ver o ⚙ da barra de status).'); return; }
+        await fn(app);
+    };
+    const baseDe = (x: Base | No): Base => (x as No).base ?? (x as Base);
 
     reg('riscv.mostrarSaida', () => jobs.saida.show());
     reg('riscv.configurar', async () => {
@@ -110,62 +148,63 @@ export function activate(ctx: vscode.ExtensionContext): { jobs: JobRunner } | un
         await item?.acao();
     });
 
-    // Ações mínimas para exercitar a fila e o indicador; a interface do dia a dia (app ativo, modo, ▷) é a F2.
-    reg('riscv.compilar', async (app?: string) => {
-        app ??= await vscode.window.showQuickPick(listarApps(), { placeHolder: 'Compilar qual programa?' });
-        if (!app) { return; }
-        let ocupacao: Ocupacao | undefined;
-        const r = await jobs.run({
-            script: 'software/build_sw.ps1', args: [app], vivado: false, ferramentas: ['gcc'], problemas: 'gcc',
-            onLine: l => { ocupacao = ocupacaoBuildSw(l) ?? ocupacao; },
-        });
-        if (r.codigo === 0) {
-            vscode.window.showInformationMessage(`${app} compilado: ${ocupacao ? textoOcupacao(ocupacao) : 'ok'}.`);
-        } else {
-            await falhou(`Compilar ${app}`, r, erroBuildSw(r.linhas.join('\n'))?.mensagem);
+    // Programas (A, C, F, G, I)
+    reg('riscv.compilar', comApp(app => acoes.compilar(app, { avisarSucesso: true })));
+    reg('riscv.simular', comApp(app => testes.simular(app)));
+    reg('riscv.gravarPrograma', comApp(app => acoes.gravarPrograma(app)));
+    reg('riscv.executar', () => vscode.commands.executeCommand(estado.modo === 'placa' ? 'riscv.gravarPrograma' : 'riscv.simular'));
+    reg('riscv.alternarModo', () => estado.alternarModo());
+    reg('riscv.escolherApp', async () => {
+        const app = await buscarApp(estado);
+        if (app) { await estado.definirAppAtivo(app); }
+    });
+    reg('riscv.definirAppAtivo', comApp(app => estado.definirAppAtivo(app)));
+    reg('riscv.gerarBitstream', comApp(async app => {
+        const bit = await acoes.gerarBitstream(app);
+        if (!bit) { return; }
+        const b = await vscode.window.showInformationMessage(`Bitstream de ${app} gerado: ${path.relative(raiz, bit)}.`, 'Gravar na placa');
+        if (b) { await acoes.gravarBit(bit); }
+    }));
+    reg('riscv.abrirLst', comApp(async app => {
+        const lst = path.join(raiz, 'software', 'build', app, `${app}.lst`);
+        if (!fs.existsSync(lst)) {
+            const c = await vscode.window.showWarningMessage(`${app} ainda não foi compilado.`, 'Compilar');
+            if (!c || !(await acoes.compilar(app))) { return; }
         }
-    });
-    reg('riscv.rodarTestbenches', async () => {
-        const tbs = await listarTestbenches(raiz);
-        const escolha = await vscode.window.showQuickPick(tbs, { canPickMany: true, placeHolder: 'Quais testbenches? (nenhum = todos)' });
-        if (!escolha) { return; }
-        const r = await jobs.run({
-            script: 'scripts/run_tb.ps1', args: escolha, vivado: false, ferramentas: ['xsim', 'gcc'], problemas: 'xvlog',
-        });
-        const res = resultadoRunTb(r.linhas.join('\n'));
-        if (r.codigo === 0 && res.resumo) {
-            vscode.window.showInformationMessage(`Testbenches: ${res.resumo.passaram}/${res.resumo.total} passaram.`);
-        } else if (res.resumo) {
-            const falhos = res.tbs.filter(t => t.status !== 'PASS').map(t => `${t.nome} ${t.status}`).join(', ');
-            await falhou('Testbenches', r, `${res.resumo.passaram}/${res.resumo.total} passaram (${falhos})`);
-        } else {
-            await falhou('Testbenches', r, `o run_tb parou no meio${erroPowerShell(r.linhas.join('\n')) ? `: ${erroPowerShell(r.linhas.join('\n'))}` : ''}`);
-        }
-    });
-    reg('riscv.detectarPlaca', async () => {
-        const r = await jobs.run({
-            script: 'scripts/programar_placa.ps1', args: ['-Detect'], vivado: true, ferramentas: ['vivado'], log: 'build/placa/vivado.log',
-        });
-        const p = resultadoPlaca(r.linhas.join('\n'));
-        if (r.codigo === 0) { vscode.window.showInformationMessage(`Placa encontrada${p.dispositivo ? `: ${p.dispositivo}` : ''}.`); }
-        else if (r.codigo === 3) { vscode.window.showWarningMessage(`Placa não encontrada: ${p.semPlaca ?? 'nenhum alvo JTAG'}.`); }
-        else { await falhou('Detectar placa', r); }
-    });
+        await vscode.window.showTextDocument(vscode.Uri.file(lst));
+    }));
+    reg('riscv.instalarMem', comApp(app => acoes.instalar(app)));
 
-    configuracaoInicial(raiz, estado.descritor).then(
-        () => barra.atualizarProcessador(),
+    // Bases
+    reg('riscv.escolherBase', async () => {
+        const b = await buscarBase(estado);
+        if (b) { await estado.selecionarBase(b); }
+    });
+    reg('riscv.usarBase', (x: Base | No) => estado.selecionarBase(baseDe(x)));
+    reg('riscv.fixarBase', (x: Base | No) => estado.alternarFixa(baseDe(x)));
+    reg('riscv.desafixarBase', (x: Base | No) => estado.alternarFixa(baseDe(x)));
+    reg('riscv.abrirRelatorioBase', (x: Base | No) => vscode.window.showTextDocument(vscode.Uri.file(baseDe(x).relatorio)));
+
+    // Placa (U parte 1)
+    reg('riscv.detectarPlaca', () => acoes.detectarPlaca());
+    reg('riscv.gravarBit', async (x?: string | No) => {
+        let bit = typeof x === 'string' ? x : x?.bit;
+        if (!bit) {
+            const r = await vscode.window.showOpenDialog({
+                defaultUri: vscode.Uri.file(path.join(raiz, 'build')), filters: { Bitstream: ['bit'] }, openLabel: 'Gravar na placa',
+            });
+            bit = r?.[0]?.fsPath;
+        }
+        if (bit) { await acoes.gravarBit(bit); }
+    });
+    reg('riscv.atualizar', async () => { descobrir(); await testes.descobrir(); });
+
+    descobrir();
+    vigiar();
+    configuracaoInicial(raiz, desc.descritor).then(
+        () => { atualizarProcessador(); descobrir(); vigiar(); },
         e => vscode.window.showErrorMessage(`RISC-V: não consegui gravar a configuração inicial: ${(e as Error).message}`));
-    return { jobs };
+    return { jobs, estado, acoes, testes };
 }
 
 export function deactivate() { /* os jobs são cancelados no dispose do JobRunner */ }
-
-/** Testbenches registrados: run_tb.ps1 -List (FLUXO §4). */
-function listarTestbenches(raiz: string): Promise<string[]> {
-    return new Promise(resolve => {
-        cp.execFile('powershell.exe',
-            ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(raiz, 'scripts', 'run_tb.ps1'), '-List'],
-            { cwd: raiz, env: ambiente(), windowsHide: true, timeout: 30000, encoding: 'buffer' },
-            (err, stdout) => resolve(err ? [] : linhas(decodificarCp850(stdout)).map(s => s.trim()).filter(s => /^tb_\w+$/.test(s))));
-    });
-}

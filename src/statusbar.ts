@@ -1,10 +1,13 @@
-// Itens da barra de status (da esquerda para a direita no plano): ⚙ do processador e o indicador de
-// atividade dos jobs (X, Y parte 1). Os outros itens (app ativo, modo, ▷, 🔨, base, placa) entram na F2.
+// Itens da barra de status, da esquerda para a direita: ⚙ do processador, app ativo (A, F, G), modo (C),
+// ▷, 🔨, base selecionada, placa (U parte 1) e o indicador de atividade dos jobs (X, Y parte 1).
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { avisosDeCaminho } from './arvores';
 import { cfg, pastaApps, projetoVivado } from './config';
 import { CONTRATO_SEM_DESCRITOR, Descritor } from './descritor';
+import { Estado } from './estado';
 import { duracao, estimativaCurta, Job, JobRunner } from './jobs';
+import { textoOcupacaoLongo, textoTiming } from './textos';
 
 export interface EstadoDescritor {
     descritor?: Descritor;
@@ -14,26 +17,85 @@ export interface EstadoDescritor {
     bloqueio?: string;
 }
 
+function item(id: string, prioridade: number, nome: string, comando: string): vscode.StatusBarItem {
+    const it = vscode.window.createStatusBarItem(id, vscode.StatusBarAlignment.Left, prioridade);
+    it.name = nome;
+    it.command = comando;
+    return it;
+}
+
 export class BarraDeStatus implements vscode.Disposable {
     private readonly processador = vscode.window.createStatusBarItem('riscv.processador', vscode.StatusBarAlignment.Left, 100);
+    private readonly app = item('riscv.app', 99, 'RISC-V: programa ativo', 'riscv.escolherApp');
+    private readonly modo = item('riscv.modo', 98, 'RISC-V: modo', 'riscv.alternarModo');
+    private readonly executar = item('riscv.executar', 97, 'RISC-V: simular ou gravar', 'riscv.executar');
+    private readonly compilar = item('riscv.compilar', 96, 'RISC-V: compilar', 'riscv.compilar');
+    private readonly base = item('riscv.base', 95, 'RISC-V: base selecionada', 'riscv.escolherBase');
+    private readonly placa = item('riscv.placa', 94, 'RISC-V: placa', 'riscv.detectarPlaca');
     private readonly atividade = vscode.window.createStatusBarItem('riscv.atividade', vscode.StatusBarAlignment.Left, 90);
     private readonly timer: NodeJS.Timeout;
 
-    constructor(private readonly raiz: string, private readonly jobs: JobRunner, private readonly estado: () => EstadoDescritor) {
+    constructor(
+        private readonly raiz: string,
+        private readonly jobs: JobRunner,
+        private readonly estado: () => EstadoDescritor,
+        private readonly uso: Estado,
+    ) {
         this.processador.name = 'RISC-V: processador';
         this.processador.command = 'riscv.menuProcessador';
+        this.compilar.text = '$(tools)';
+        this.compilar.tooltip = 'Compilar o programa ativo (build_sw)';
+        uso.onMudou(() => this.atualizarUso());
         this.atividade.name = 'RISC-V: atividade';
         this.atividade.command = 'riscv.menuJob';
         jobs.onMudou(() => this.atualizarAtividade());
         this.timer = setInterval(() => this.atualizarAtividade(), 1000);
         this.atualizarProcessador();
+        this.atualizarUso();
         this.atualizarAtividade();
     }
 
     dispose() {
         clearInterval(this.timer);
-        this.processador.dispose();
-        this.atividade.dispose();
+        for (const it of [this.processador, this.app, this.modo, this.executar, this.compilar, this.base, this.placa, this.atividade]) {
+            it.dispose();
+        }
+    }
+
+    /** App ativo, modo, ▷, 🔨, base e placa. */
+    atualizarUso() {
+        const u = this.uso;
+        const app = u.appAtivo;
+        const b = app ? u.builds.get(app) : undefined;
+        this.app.text = `$(file-code) ${app ?? '(nenhum programa)'}${!b ? '' : b.ok ? ' $(check)' : ' $(error)'}`;
+        this.app.tooltip = !app ? 'Nenhum programa na pasta de programas'
+            : `Programa ativo: ${app}\n${!b ? 'Não compilado nesta sessão' : b.ok ? (b.ocupacao ? textoOcupacaoLongo(b.ocupacao) : 'Compilou') : `Não compilou: ${b.erro ?? 'ver a saída'}`}\nClique para trocar`;
+        const placa = u.modo === 'placa';
+        this.modo.text = placa ? '$(circuit-board) Placa' : '$(beaker) Simulação';
+        this.modo.tooltip = `Modo ${placa ? 'Placa' : 'Simulação'}: o ▷ ${placa ? 'grava o programa ativo na placa' : 'simula o programa ativo'}. Clique para alternar`;
+        const base = u.baseSelecionada;
+        this.executar.text = '$(play)';
+        this.executar.tooltip = placa
+            ? `Programa → placa: compilar ${app ?? '?'}, gerar o bitstream com ${base?.nome ?? '(escolher a base)'} e gravar`
+            : `Simular ${app ?? '?'} (run_tb tb_program -App ${app ?? '?'})`;
+        this.base.text = `$(layers) ${base ? `${base.nome} · ${base.timing ? `${base.timing.wns >= 0 ? '+' : ''}${base.timing.wns.toFixed(3).replace('.', ',')} ns` : '?'}` : '(sem base)'}`;
+        this.base.tooltip = base
+            ? `Base selecionada: ${base.nome} (${base.fonte === 'synth' ? 'synth.ps1' : 'GUI'})\n${textoTiming(base.timing)}\nClique para trocar`
+            : 'Nenhuma base selecionada: clique para escolher a base do bitstream';
+        const p = u.placa;
+        const placaTxt = {
+            'nao-verificada': ['$(circle-outline)', 'Placa ?'],
+            'verificando': ['$(sync~spin)', 'Placa…'],
+            'ok': ['$(pass)', 'Placa'],
+            'nao-encontrada': ['$(debug-disconnect)', 'Sem placa'],
+            'erro': ['$(error)', 'Placa'],
+        }[p.situacao];
+        this.placa.text = placaTxt.join(' ');
+        this.placa.tooltip = `${{ 'nao-verificada': 'Placa não verificada', 'verificando': 'Procurando a placa pelo JTAG…', 'ok': 'Placa encontrada', 'nao-encontrada': 'Placa não encontrada', 'erro': 'Erro ao verificar a placa' }[p.situacao]}` +
+            `${p.detalhe ? `: ${p.detalhe}` : ''}${p.quando ? ` (às ${p.quando.toLocaleTimeString('pt-BR')})` : ''}\nClique para procurar pelo JTAG (abre o Vivado: 15–40 s)`;
+        // O modo decide o que aparece: base e placa só interessam para gravar.
+        for (const it of [this.app, this.modo, this.executar, this.compilar]) { it.show(); }
+        for (const it of [this.base, this.placa]) { if (placa) { it.show(); } else { it.hide(); } }
     }
 
     atualizarProcessador() {
@@ -57,8 +119,10 @@ export class BarraDeStatus implements vscode.Disposable {
         } else {
             t.appendMarkdown(`- Contrato dos scripts: ${CONTRATO_SEM_DESCRITOR} (sem processador.json${erro ? `: ${erro}` : ''})\n`);
         }
+        const avisos = avisosDeCaminho(this.raiz);
+        for (const a of avisos) { t.appendMarkdown(`\n$(warning) ${a}\n`); }
         t.appendMarkdown('\nClique para trocar o projeto ou a pasta dos programas');
-        this.processador.text = `${bloqueio || erro ? '$(error)' : '$(circuit-board)'} ${nome}`;
+        this.processador.text = `${bloqueio || erro ? '$(error)' : avisos.length ? '$(warning)' : '$(chip)'} ${nome}`;
         this.processador.tooltip = t;
         this.processador.backgroundColor = bloqueio ? new vscode.ThemeColor('statusBarItem.errorBackground') : undefined;
         this.processador.show();

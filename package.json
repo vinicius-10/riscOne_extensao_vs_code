@@ -21,21 +21,110 @@
     "commands": [
       {
         "command": "riscv.compilar",
-        "title": "Compilar programa…",
+        "title": "Compilar programa",
         "category": "RISC-V",
         "icon": "$(tools)"
       },
       {
-        "command": "riscv.rodarTestbenches",
-        "title": "Rodar testbenches…",
+        "command": "riscv.simular",
+        "title": "Simular programa (tb_program)",
         "category": "RISC-V",
         "icon": "$(beaker)"
+      },
+      {
+        "command": "riscv.gravarPrograma",
+        "title": "Programa → placa (compilar, gerar bitstream com a base selecionada e gravar)",
+        "category": "RISC-V",
+        "icon": "$(zap)"
+      },
+      {
+        "command": "riscv.executar",
+        "title": "Simular ou gravar o programa ativo (conforme o modo)",
+        "category": "RISC-V",
+        "icon": "$(play)"
+      },
+      {
+        "command": "riscv.alternarModo",
+        "title": "Alternar modo (Simulação / Placa)",
+        "category": "RISC-V",
+        "icon": "$(arrow-swap)"
+      },
+      {
+        "command": "riscv.escolherApp",
+        "title": "Escolher programa ativo…",
+        "category": "RISC-V",
+        "icon": "$(search)"
+      },
+      {
+        "command": "riscv.definirAppAtivo",
+        "title": "Tornar programa ativo",
+        "category": "RISC-V",
+        "icon": "$(star-empty)"
+      },
+      {
+        "command": "riscv.gerarBitstream",
+        "title": "Gerar bitstream do programa (sem gravar)",
+        "category": "RISC-V",
+        "icon": "$(file-binary)"
+      },
+      {
+        "command": "riscv.abrirLst",
+        "title": "Abrir disassembly (.lst)",
+        "category": "RISC-V",
+        "icon": "$(file-code)"
+      },
+      {
+        "command": "riscv.instalarMem",
+        "title": "Instalar .mem no projeto do Vivado…",
+        "category": "RISC-V"
+      },
+      {
+        "command": "riscv.escolherBase",
+        "title": "Escolher base do bitstream…",
+        "category": "RISC-V",
+        "icon": "$(search)"
+      },
+      {
+        "command": "riscv.usarBase",
+        "title": "Usar esta base",
+        "category": "RISC-V",
+        "icon": "$(check)"
+      },
+      {
+        "command": "riscv.fixarBase",
+        "title": "Fixar",
+        "category": "RISC-V",
+        "icon": "$(pin)"
+      },
+      {
+        "command": "riscv.desafixarBase",
+        "title": "Desafixar",
+        "category": "RISC-V",
+        "icon": "$(pinned)"
+      },
+      {
+        "command": "riscv.abrirRelatorioBase",
+        "title": "Abrir relatório de timing",
+        "category": "RISC-V",
+        "icon": "$(graph)"
       },
       {
         "command": "riscv.detectarPlaca",
         "title": "Detectar placa (JTAG)",
         "category": "RISC-V",
         "icon": "$(plug)"
+      },
+      {
+        "command": "riscv.gravarBit",
+        "title": "Gravar um .bit na placa…",
+        "category": "RISC-V",
+        "icon": "$(zap)"
+      },
+      {
+        "command": "riscv.atualizar",
+        "title": "Atualizar programas, bases e testbenches",
+        "category": "RISC-V",
+        "icon": "$(refresh)"
       },
       {
         "command": "riscv.cancelar",
@@ -57,7 +146,8 @@
       {
         "command": "riscv.abrirDescritor",
         "title": "Abrir descritor do processador (processador.json)",
-        "category": "RISC-V"
+        "category": "RISC-V",
+        "icon": "$(json)"
       },
       {
         "command": "riscv.menuProcessador",
@@ -70,6 +160,40 @@
         "category": "RISC-V"
       }
     ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "riscv",
+          "title": "RISC-V",
+          "icon": "media/riscv.svg"
+        }
+      ]
+    },
+    "views": {
+      "riscv": [
+        {
+          "id": "riscv.processador",
+          "name": "Processador",
+          "visibility": "collapsed",
+          "when": "riscv.ativo"
+        },
+        {
+          "id": "riscv.programas",
+          "name": "Programas",
+          "when": "riscv.ativo"
+        },
+        {
+          "id": "riscv.bases",
+          "name": "Bases",
+          "when": "riscv.ativo"
+        },
+        {
+          "id": "riscv.placa",
+          "name": "Placa",
+          "when": "riscv.ativo"
+        }
+      ]
+    },
     "configuration": {
       "title": "RISC-V TCC",
       "properties": {
@@ -145,11 +269,71 @@
           "when": "riscv.ativo"
         },
         {
-          "command": "riscv.rodarTestbenches",
+          "command": "riscv.simular",
           "when": "riscv.ativo"
         },
         {
+          "command": "riscv.gravarPrograma",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.executar",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.alternarModo",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.escolherApp",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.definirAppAtivo",
+          "when": "false"
+        },
+        {
+          "command": "riscv.gerarBitstream",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.abrirLst",
+          "when": "false"
+        },
+        {
+          "command": "riscv.instalarMem",
+          "when": "false"
+        },
+        {
+          "command": "riscv.escolherBase",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.usarBase",
+          "when": "false"
+        },
+        {
+          "command": "riscv.fixarBase",
+          "when": "false"
+        },
+        {
+          "command": "riscv.desafixarBase",
+          "when": "false"
+        },
+        {
+          "command": "riscv.abrirRelatorioBase",
+          "when": "false"
+        },
+        {
           "command": "riscv.detectarPlaca",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.gravarBit",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.atualizar",
           "when": "riscv.ativo"
         },
         {
@@ -175,6 +359,110 @@
         {
           "command": "riscv.menuJob",
           "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "riscv.compilar",
+          "when": "view == riscv.programas",
+          "group": "navigation@1"
+        },
+        {
+          "command": "riscv.simular",
+          "when": "view == riscv.programas",
+          "group": "navigation@2"
+        },
+        {
+          "command": "riscv.gravarPrograma",
+          "when": "view == riscv.programas",
+          "group": "navigation@3"
+        },
+        {
+          "command": "riscv.escolherApp",
+          "when": "view == riscv.programas",
+          "group": "1_mais@1"
+        },
+        {
+          "command": "riscv.atualizar",
+          "when": "view == riscv.programas",
+          "group": "1_mais@2"
+        },
+        {
+          "command": "riscv.escolherBase",
+          "when": "view == riscv.bases",
+          "group": "navigation@1"
+        },
+        {
+          "command": "riscv.atualizar",
+          "when": "view == riscv.bases",
+          "group": "navigation@2"
+        },
+        {
+          "command": "riscv.detectarPlaca",
+          "when": "view == riscv.placa",
+          "group": "navigation@1"
+        },
+        {
+          "command": "riscv.abrirDescritor",
+          "when": "view == riscv.processador",
+          "group": "navigation@1"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "riscv.compilar",
+          "when": "view == riscv.programas && viewItem == app",
+          "group": "inline@1"
+        },
+        {
+          "command": "riscv.simular",
+          "when": "view == riscv.programas && viewItem == app",
+          "group": "inline@2"
+        },
+        {
+          "command": "riscv.gravarPrograma",
+          "when": "view == riscv.programas && viewItem == app",
+          "group": "inline@3"
+        },
+        {
+          "command": "riscv.definirAppAtivo",
+          "when": "view == riscv.programas && viewItem == app",
+          "group": "1_app@1"
+        },
+        {
+          "command": "riscv.abrirLst",
+          "when": "view == riscv.programas && viewItem == app",
+          "group": "1_app@2"
+        },
+        {
+          "command": "riscv.gerarBitstream",
+          "when": "view == riscv.programas && viewItem == app",
+          "group": "2_vivado@1"
+        },
+        {
+          "command": "riscv.instalarMem",
+          "when": "view == riscv.programas && viewItem == app",
+          "group": "2_vivado@2"
+        },
+        {
+          "command": "riscv.usarBase",
+          "when": "view == riscv.bases && viewItem =~ /^base/",
+          "group": "inline@1"
+        },
+        {
+          "command": "riscv.fixarBase",
+          "when": "view == riscv.bases && viewItem == base",
+          "group": "inline@2"
+        },
+        {
+          "command": "riscv.desafixarBase",
+          "when": "view == riscv.bases && viewItem == baseFixada",
+          "group": "inline@2"
+        },
+        {
+          "command": "riscv.abrirRelatorioBase",
+          "when": "view == riscv.bases && viewItem =~ /^base/",
+          "group": "1_base@1"
         }
       ]
     }
