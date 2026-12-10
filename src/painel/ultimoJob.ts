@@ -45,7 +45,7 @@ export class PainelUltimoJob implements vscode.Disposable {
         const texto = u.linhas.join('\n');
         const hora = (t: number) => new Date(t).toLocaleTimeString('pt-BR');
         const [icone, classe, estado] = u.cancelado ? ['⊘', 'aviso', 'cancelado'] : u.codigo === 0 ? ['✓', 'ok', 'código 0'] : ['✗', 'erro', `código ${u.codigo}`];
-        const log = u.spec.log && path.join(this.raiz, u.spec.log);
+        const log = u.spec.log && path.resolve(this.raiz, u.spec.log);
         let h = `<h1><span class="${classe}">${icone}</span> ${esc(u.nome)} ${esc(u.spec.args.join(' '))}</h1>
 <div class="sub">${estado} · ${duracao(u.segundos)} · ${hora(u.inicio)} → ${hora(u.fim)} · <code>${esc(u.spec.script)}</code></div>
 <div class="barra"><button ${msg({ tipo: 'saida' })}>Ver a saída completa</button>

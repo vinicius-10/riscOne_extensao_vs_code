@@ -166,9 +166,9 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
             }
         }
         for (const j of jobs.ativos) {
-            const log = j.spec.log && path.join(raiz, j.spec.log);
+            const log = j.spec.log && path.resolve(raiz, j.spec.log);
             if (log && fs.existsSync(log)) {
-                itens.push({ label: `$(file) Ver o log ao vivo de ${j.nome}`, description: j.spec.log, acao: () => vscode.window.showTextDocument(vscode.Uri.file(log)) });
+                itens.push({ label: `$(file) Ver o log ao vivo de ${j.nome}`, description: path.relative(raiz, log), acao: () => vscode.window.showTextDocument(vscode.Uri.file(log)) });
             }
         }
         itens.push({ label: '$(output) Ver a saída', acao: () => jobs.saida.show() });

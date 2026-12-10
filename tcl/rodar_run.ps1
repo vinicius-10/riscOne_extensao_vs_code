@@ -14,9 +14,14 @@ $ErrorActionPreference = 'Stop'
 $vivado = Join-Path $env:VIVADO_BIN 'vivado.bat'
 $pasta = Join-Path (Split-Path (Split-Path $Projeto)) 'build\ponte_vivado\lote'
 New-Item -ItemType Directory -Force $pasta | Out-Null
-$argumentos = @('-mode', 'batch', '-nojournal', '-nolog', '-notrace', '-source', (Join-Path $PSScriptRoot 'rodar_run.tcl'), '-tclargs', $Projeto, $Run)
+# Barras "/" para o Tcl (como o synth.ps1 do processador): "\v", "\t"... num argv mal citado virariam controle.
+$tcl = (Join-Path $PSScriptRoot 'rodar_run.tcl') -replace '\\', '/'
+$argumentos = @('-mode', 'batch', '-nojournal', '-nolog', '-notrace', '-source', $tcl, '-tclargs', ($Projeto -replace '\\', '/'), $Run)
 if ($Forcar) { $argumentos += 'forcar' }
 Push-Location $pasta
+# Com a saída redirecionada (a extensão lê), o PowerShell 5.1 transforma o stderr do Vivado em erro: com
+# 'Stop' isso derrubaria o script no meio da run.
+$ErrorActionPreference = 'Continue'
 try {
     & $vivado @argumentos
     $codigo = $LASTEXITCODE

@@ -325,6 +325,12 @@ export class Acoes {
             }
             return;
         }
+        // Em lote, a decisão vale para agora: na fila atrás de outro job, a GUI pode abrir no meio-tempo.
+        const outro = [...this.jobs.ativos, ...this.jobs.fila].find(j => j.spec.vivado);
+        if (caminho.tipo === 'lote' && (outro || this.jobs.vivadoExterno())) {
+            vscode.window.showWarningMessage(`O Vivado está ocupado${outro ? ` (${outro.nome})` : ''}: rode ${run} quando ele terminar.`);
+            return;
+        }
         const inicio = Date.now();
         this.estado.rodandoImpl = { run, via: caminho.tipo, inicio };
         this.estado.avisar();
@@ -430,9 +436,14 @@ export class Acoes {
                     conferindo = true;
                     try {
                         if (processosDaRun(await processosVivado(), xpr, run).length || fimDaRun(pastaRun, inicio)) { return; }
+                        // Sem resposta (GUI ocupada ou fechada) não diz nada: continua esperando.
                         const r = await pedir(raizPonte, `estado ${run}`, { espera: 5000, total: 15000, intervalo: 200 });
-                        const status = r.texto ? respostaPonte(r.texto).runs.find(x => x.run === run)?.status : undefined;
-                        if (!status || !/Queued/i.test(status)) { acabar('parou'); }
+                        if (r.texto === undefined) { return; }
+                        const status = respostaPonte(r.texto).runs.find(x => x.run === run)?.status ?? '';
+                        if (/Queued/i.test(status) || fimDaRun(pastaRun, inicio)) { return; }
+                        // "Running" sem processo é o fantasma de uma run morta; confere de novo (pode ter acabado de sair da fila).
+                        if (/Running/i.test(status) && processosDaRun(await processosVivado(), xpr, run).length) { return; }
+                        acabar('parou');
                     } finally { conferido = Date.now(); conferindo = false; }
                 }, 2000);
                 token.onCancellationRequested(async () => {
