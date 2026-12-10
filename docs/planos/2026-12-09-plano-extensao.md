@@ -307,7 +307,9 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
   sobre `pastas` do descritor); `-Detect -Rapido` em cerca de 1,5 s pelo USB, que vê o cabo e não o
   FPGA (com a chave POWER em OFF ainda diz "encontrada"); `build/execucoes/<script>-<pid>.json`.
   Conferido aqui: diff, saídas reais nas fixtures (`placa/rapido_*`, `caminhos/`, `execucoes/`), FLUXO
-  §1, §8, §12 e §13, parsers (`lerExecucao`, linha `adaptador`) e `test/integracao/rodar.ps1`.
+  §1, §8, §12 e §13, parsers (`lerExecucao`, linha `adaptador`) e `npm test`. A integração com o
+  processador real fica para depois do lote 3 (a sessão de lá estava com o Vivado rodando e scripts
+  sem commit).
   Pendente no processador, esperando o usuário: `-Detect` com a chave em OFF sai com 2 em vez de 3
 - [ ] F4
 - [ ] Mudanças 1 e 2 nos scripts do processador
