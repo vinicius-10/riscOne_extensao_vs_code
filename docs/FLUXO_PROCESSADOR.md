@@ -46,6 +46,35 @@ documento **e** o parser da extensão no mesmo passo.
   redirecionada: o processo filho entrega texto puro. A extensão decide o status pelo **código de
   saída** e pelas linhas marcadas, nunca pela cor.
 
+### Saída redirecionada na prática (conferido em 09/12/2026, fixtures em `test/fixtures/`)
+
+- **Codificação:** com a saída redirecionada, o PowerShell 5.1 escreve na página de código OEM do
+  Windows (**CP850** em pt-BR), não em UTF-8: `ç` chega como o byte `0x87`. Os scripts imprimem ASCII,
+  mas caminhos e nomes de run podem ter acento (existe um run `maior_esforço`). A extensão decodifica
+  CP850.
+- **Fim de linha misturado:** `Write-Host` termina com LF; os blocos de erro do PowerShell e algumas
+  ferramentas nativas (ld) com CRLF. Separar por `\r?\n`.
+- **Mensagens de erro do PowerShell** (`Write-Error` e `NativeCommandError`) saem no formato abaixo,
+  em português, com a mensagem **quebrada em até 120 colunas** (num espaço, num hífen ou no meio da
+  palavra, sem acrescentar caracteres): juntar as linhas sem separador devolve o texto original.
+
+  ```text
+  D:\...\build_sw.ps1 : dados+bss ate 0x320
+  deixam menos de 256 B para a pilha (DMEM = 1024 B)
+  No D:\...\build_sw.ps1:113 caractere:36
+  + ...
+      + CategoryInfo          : NotSpecified: (:) [Write-Error], WriteErrorException
+      + FullyQualifiedErrorId : Microsoft.PowerShell.Commands.WriteErrorException,build_sw.ps1
+  ```
+
+  A mensagem vai da linha `<origem> : ` até a linha `No <script>:<linha> caractere:<coluna>` (em
+  inglês, `At ... char:`). Quando a origem é uma função do script, aparece o nome dela (`Run : falhou: ...`).
+- **Script chamando outro `.ps1` com a saída redirecionada** (`& powershell -File build_sw.ps1 ... *> log`,
+  feito pelo `run_tb.ps1` e pelo `trocar_programa.ps1`): se o filho escreve em stderr (qualquer erro do
+  `build_sw`), o `$ErrorActionPreference = 'Stop'` do pai transforma isso em `NativeCommandError` e
+  **aborta o pai** no meio, com código 1, mostrando só a primeira linha do erro do filho. Ver §4 e §6
+  (problema a corrigir no processador, mudança 8 do plano).
+
 ### Processos do Vivado e cancelamento
 
 Os scripts chamam o Vivado com `Start-Process ... -PassThru` e esperam com timeout. O `vivado.bat`
@@ -128,18 +157,25 @@ powershell -ExecutionPolicy Bypass -File .\software\build_sw.ps1 -List
 saida: D:\...\software\build\<app>
 ```
 
-Regex sugerida: `^(\S+): codigo (\d+) B / (\d+) B, dados (\d+) B, dados\+bss ate 0x([0-9A-F]+)`. Dá para
-mostrar uma barra de ocupação da IMEM (4096 B) e da DMEM (1024 B, com 256 B reservados para a pilha).
+Regex usada: `^(\S+): codigo (\d+) B / (\d+) B, dados (\d+) B, dados\+bss ate 0x([0-9A-F]+) \(pilha a partir de 0x([0-9A-F]+)\)`.
+O total da IMEM é o `/ 4096 B` e o da DMEM é o `pilha a partir de 0x400` (1024 B, com 256 B reservados
+para a pilha): a extensão tira os dois daqui, sem guardar tamanho nenhum.
 
-**Erros:**
+**Erros** (saídas reais em `test/fixtures/build_sw/`):
 
 - Erros e avisos do gcc saem no formato padrão `arquivo:linha:coluna: error|warning|note: mensagem`
-  (caminho absoluto do Windows). Serve para um *problem matcher* do VS Code:
+  (caminho absoluto do Windows, com `\`). Serve para um *problem matcher* do VS Code:
   `^(.*?):(\d+):(\d+):\s+(warning|error|note):\s+(.*)$` (cuidado com o `D:` no começo do caminho; o
   `.*?` não guloso resolve).
-- Erros do próprio script vêm do `Write-Error` do PowerShell (`... : codigo (5000 B) nao cabe na IMEM`,
-  `dados+bss ... deixam menos de 256 B para a pilha`, `Programa nao encontrado`).
-- Código de saída: 0 sucesso, diferente de 0 em qualquer erro.
+- **Código maior que a IMEM:** quem recusa primeiro é o **ligador** (o `link.ld` tem `LENGTH = 4K`), com
+  `ld.exe: ...\<app>.elf section `.text' will not fit in region `IMEM'` e `collect2.exe: error: ld
+  returned 1 exit status`, seguido do `Run : falhou: riscv-none-elf-gcc.exe ...`. A conferência do
+  próprio script (`codigo (5000 B) nao cabe na IMEM (4096 B)`) só aparece se o `link.ld` e o
+  `$ImemBytes` ficarem diferentes.
+- Erros do próprio script vêm do `Write-Error` (formato e quebra de linha na §1):
+  `dados+bss ate 0x320 deixam menos de 256 B para a pilha (DMEM = 1024 B)`,
+  `Programa nao encontrado: <pasta> (use -List)`.
+- Código de saída: 0 sucesso, 1 em qualquer erro.
 
 **Avisos sobre o programa:** `.rodata` vai para a DMEM (Harvard); `.data` só é carregado com o
 bitstream (reset da CPU não restaura). Detalhes no skill `rv32i-programas` do processador.
@@ -187,11 +223,24 @@ tb_core                FAIL
 - Logs por testbench em `build/sim/<tb>/`: `compile.txt`, `elaborate.txt`, `simulate.txt`
   (+ `*.err.txt`, `build_sw.txt`). Dentro do `simulate.txt` os testbenches imprimem `[PASS]` / `[FAIL]`
   e um resumo com contagem de erros.
-- Erros de compilação do xvlog (em `compile.txt`, e repetidos no console do `run_tb.ps1`):
-  `ERROR: [VRFC 10-2989] 'b' is not declared [D:/.../arquivo.sv:linha]` (caminho com `/`). Serve para um
-  segundo *problem matcher*: `^ERROR: \[(VRFC [\d-]+)\] (.*?)\s*\[(.*):(\d+)\]\s*$`. Conferir se a
-  mensagem e o `[arquivo:linha]` podem vir em linhas separadas no arquivo; se vierem, usar um matcher
-  de duas linhas.
+- Erros de compilação do xvlog (em `compile.txt`, e repetidos no console do `run_tb.ps1` com 4 espaços
+  na frente): `ERROR: [VRFC 10-2989] 'b' is not declared [D:/.../arquivo.sv:linha]` (caminho com `/`).
+  Serve para um segundo *problem matcher*: `^\s*ERROR: \[(VRFC [\d-]+)\] (.*?)\s*\[(.*):(\d+)\]\s*$`.
+  Conferido em 09/12: a mensagem e o `[arquivo:linha]` vêm **na mesma linha** (fixture
+  `run_tb/xvlog_compile.txt`), então basta um matcher de uma linha.
+- **Status `BUILD` não aparece hoje** (problema do script, ver §1): quando o `build_sw` falha dentro de
+  um `tb_program`/`tb_netlist_program`/`tb_autoteste`, o `run_tb.ps1` é abortado pelo
+  `NativeCommandError` antes de imprimir o status. O console fica assim (código 1, sem resumo):
+
+  ```text
+  tb_program             powershell.exe : D:\...\software\build_sw.ps1 : Programa nao encontrado:
+  No D:\...\scripts\run_tb.ps1:121 caractere:9
+  ...
+      + FullyQualifiedErrorId : NativeCommandError
+  ```
+
+  A extensão trata "código 1 sem a linha de resumo" como script interrompido e mostra a mensagem do
+  erro. Os testbenches seguintes da lista não rodam.
 
 ---
 
@@ -250,6 +299,8 @@ Pior folga por familia (ns; detalhe em familias_det.txt):
 ```
 
 - Regex do timing: `^Timing: periodo ([\d.,]+) ns \| WNS (-?[\d.,]+) ns \| TNS (-?[\d.,]+) ns .*Fmax estimada ([\d.,]+) MHz`.
+- O `resumo.txt` mistura separadores: a linha `Timing:` usa vírgula (`WNS -0,224`), mas o consumo e a
+  duração usam ponto (`total 0.161 W`, `2.9 min`). Fmax pode vir sem decimais (`96 MHz`).
 - Timing fecha se `WNS >= 0`. Mostrar na barra de status: `WNS +0,12 ns ✓` ou `WNS -0,34 ns ✗`.
 - Outros arquivos na pasta: `timing.rpt`, `paths.rpt`, `util.rpt`, `util_hier.rpt`, `methodology.rpt`,
   `power.rpt`, `familias.txt`, `familias_det.txt`, `vivado.log`, `run.tcl` (o Tcl exato que rodou: dá
@@ -258,7 +309,15 @@ Pior folga por familia (ns; detalhe em familias_det.txt):
 
 **`build/synth/historico.csv`** (uma linha por execução, UTF-8 com BOM, separador vírgula, números com
 vírgula decimal entre aspas): `Data, Tag, Programa, Etapa (synth|route|route-max), WNS, TNS, Fmax_MHz,
-LUTs, FFs, BRAM, DSP, Latches`.
+LUTs, FFs, BRAM, DSP, Latches`. O fim de linha é misturado (as linhas antigas com CRLF, as novas com LF).
+
+**Etapas no `vivado.log`** (para o indicador de atividade; vale também para a troca e a placa): o
+Vivado escreve `Command: <comando> ...` quando um comando roda de fato (`synth_design`, `opt_design`,
+`place_design`, `phys_opt_design`, `route_design`, `report_*`, `open_checkpoint`, `write_bitstream`).
+Os comandos do Hardware Manager não têm essa linha; o eco do Tcl no nível de cima serve
+(`# open_hw_manager`, `# connect_hw_server`, `# open_hw_target`). Linhas de eco com recuo
+(`#     write_bitstream ...`) são o corpo de um `if` que pode nem rodar e não contam. Regex:
+`^Command: (\w+)` e `^# (open_hw_manager|connect_hw_server|open_hw_target)\b`.
 
 **Código de saída:** 0 timing fecha, 1 timing viola (o run deu certo!), 2 Vivado falhou ou timeout.
 
@@ -308,6 +367,11 @@ Com `-Sim`, linhas `netlist: [PASS] ...` e no fim `Simulacao do netlist: PASS` o
 - Sucesso = código 0 **e** linha `bitstream: <caminho>` (regex `^bitstream: (.+\.bit)$`).
 - Código de saída: 0 ok, 1 simulação do netlist falhou, 2 Vivado falhou (erros `ERROR`/`CRITICAL` e as
   últimas 8 linhas do log, prefixadas com `  | `, aparecem no console).
+- **Exceções ao código acima** (conferido em 09/12): um `Write-Error` do próprio script (base não
+  encontrada, `-Base` e `-Run` juntos) sai com **1**; e quando o `build_sw` do app falha, o script é
+  abortado pelo `NativeCommandError` (§1) também com **1**, sem a mensagem `build_sw.ps1 <app> falhou`.
+  Ou seja, hoje o código 1 não quer dizer só "simulação do netlist falhou": a extensão olha se houve
+  a linha `Simulacao do netlist` antes de concluir isso (mudança 8 do plano corrige no processador).
 - Saída em `build/programa/<app>/` (apagada a cada execução): `top_core.bit`, `top_core_trocado.dcp`,
   `vivado.log`, `build_sw.txt`, `stdout.txt` e, com `-Sim`, `top_core_funcsim.v` e logs do xsim.
 - Falha típica `o checkpoint base nao bate com os .mem da base` → base de antes do protótipo A ou `.mem`
@@ -361,7 +425,8 @@ placa gravada (... s)
 
 Com `-Detect`, as linhas `bitstream:` e `gravado em` não aparecem e a última é `placa encontrada (15,8 s)`.
 
-- Sem placa: `SEM_PLACA nenhum alvo JTAG encontrado (...)` e `Placa nao encontrada.`, código 3.
+- Sem placa: `SEM_PLACA nenhum alvo JTAG encontrado (...)` e `Placa nao encontrada.`, código 3 (em
+  09/12 o `-Detect` sem placa levou 37 s, a maior parte abrindo o Hardware Manager e o `hw_server`).
 - Código de saída: 0 ok (ou placa encontrada, com `-Detect`), 2 Vivado falhou/timeout, 3 sem placa.
 - Saída em `build/placa/` (apagada a cada execução): `vivado.log`, `stdout.txt`, `stderr.txt`.
 - O `-Detect` leva uns 15–20 s (abre o Vivado). Para um indicador "placa conectada" na extensão, não

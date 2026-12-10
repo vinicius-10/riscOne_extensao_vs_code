@@ -1,6 +1,6 @@
 # Plano da extensão do VS Code para o processador RISC-V
 
-Data: 2026-12-09 · Status: **decisões fechadas; próximo passo F0** · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
+Data: 2026-12-09 · Status: **F0 concluída; próximo passo: mudança 5 (no processador) e F1** · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
 
 ## Objetivo e critério de pronto
 
@@ -26,7 +26,7 @@ estão os detalhes.
 | Interface | **Híbrida**: barra de status e árvores no painel lateral para escolher/disparar; painel web (webview) para resultados e comparação | Escolha do usuário (09/12) |
 | Rota de implementação | **As duas**: bases do `synth.ps1` (presets de diretivas) e `impl_N` da GUI | Escolha do usuário (09/12) |
 | Extras | Síntese + `.bit` num passo; comparar bases | Escolha do usuário (09/12). Fora: gravar na flash, TCC |
-| Rascunho de 09/12 (`src/*.ts`, 969 linhas, sem revisão) | Guardado como referência; aproveitar trechos só depois de revisados | Escolha do usuário (09/12) |
+| Rascunho de 09/12 (`src/*.ts`, 969 linhas, sem revisão) | Guardado como referência na tag `rascunho-2026-12-09`; trechos aproveitados só depois de revisados (ver "Revisão do rascunho (F0)") | Escolha do usuário (09/12) |
 | `synth.ps1 -Bitstream` salva o checkpoint? | Sim: `-Bitstream` implica `-SaveDcp` | A base nova também serve para trocas de programa depois (usuário, 09/12) |
 | Testbenches rodam ao salvar um `.sv`? | Não: só sob demanda | O VS Code do usuário salva automaticamente; rodar ao salvar falharia no meio das edições (usuário, 09/12) |
 | Projeto do Vivado e pasta dos apps | Escolhidos na primeira abertura (sugere o único `.xpr` e `software/apps/`), guardados no `.vscode/settings.json` do processador e editáveis pela barra de status, por comando e pelas Configurações; os scripts passam a aceitar esses caminhos (T) | Facilitar reestruturar as pastas no futuro (usuário, 09/12) |
@@ -154,6 +154,36 @@ mudança 5) pela regra do SemVer.
    parâmetros) é decidido no processador. Junto: o `synth.ps1` grava os tamanhos da base (ex.: no
    `resumo.txt`), e uma base com tamanho diferente do atual aparece como "não serve para troca".
    Nenhuma fase da extensão depende disso (ela já não guarda tamanhos).
+8. **Chamada do `build_sw` dentro de outro script (achado na F0):** o `run_tb.ps1` e o
+   `trocar_programa.ps1` chamam `& powershell -File build_sw.ps1 ... *> <log>` com
+   `$ErrorActionPreference = 'Stop'`; quando o `build_sw` falha, o stderr do filho vira
+   `NativeCommandError` e **aborta o script pai** com código 1. O `run_tb` não imprime o status `BUILD`
+   nem o resumo (e não roda os testbenches seguintes); o `trocar_programa` sai com 1, que o contrato
+   reserva para "simulação do netlist falhou", sem a mensagem `build_sw.ps1 <app> falhou`. Correção
+   sugerida: `$ErrorActionPreference = 'Continue'` só durante essa chamada (ou `cmd /c ... > log 2>&1`)
+   e decidir pelo `$LASTEXITCODE`, como o script já pretende. Saídas reais em
+   `test/fixtures/run_tb/build_falhou.txt` e `test/fixtures/trocar/app_inexistente.txt`. A extensão
+   trata os dois casos como "script interrompido" e mostra a primeira linha do erro; a correção só
+   melhora a mensagem e o status. Sobe o MENOR do contrato. Pode entrar junto com a mudança 5.
+
+## Revisão do rascunho (F0)
+
+O rascunho de 09/12 está na tag `rascunho-2026-12-09` (`git show rascunho-2026-12-09:src/jobs.ts`). O
+que se aproveita e onde:
+
+| Arquivo | Destino | Observações da revisão |
+| :-- | :-- | :-- |
+| `parse.ts` | Revisado na F0, com testes em `test/parse.test.ts` e saídas reais em `test/fixtures/` | Regex do `build_sw` ganhou o tamanho da DMEM; novos parsers para erro do PowerShell (mensagem quebrada em 120 colunas), erro do `build_sw` (o ligador recusa antes do script), `run_tb`, troca, placa, `historico.csv` e etapas do `vivado.log`; BOM tirado por código, não por um caractere invisível no regex |
+| `jobs.ts` | F1 (`jobs.ts`) | Aproveitar: `spawn` com `cwd` e variáveis de ambiente, leitor de linhas, fila de 1 job do Vivado, `taskkill /T /F`, `DiagnosticCollection` com as regex do gcc/xvlog. Corrigir: decodificar **CP850** (o rascunho lia UTF-8 e estragava acentos), limpar Problemas só da fonte do job (o rascunho limpava tudo a cada job, apagando os de outro job em paralelo), comando entre separadores (K), conferência da ferramenta (H), tempo e etapa (X, Y) |
+| `arvores.ts` | F2 (`descoberta.ts`, `arvores.ts`) | Aproveitar a descoberta de bases e `impl_N` e o tooltip da base. Corrigir: caminhos fixos (`software/apps`, `processador_riscV.runs`) passam a vir da configuração (T); árvores na estrutura do plano (em uso, fixadas, recentes) |
+| `extension.ts` | F2 | Ações compostas a refazer: o `trocar_programa` já compila (o rascunho compilava antes, duas vezes); `tb_program` usa o app ativo (o rascunho perguntava); TCC fora do escopo; árvore Testbenches vira a aba Testing |
+| `package.json` | F1–F2 | Os `problemMatchers` declarados só valem para tarefas (`tasks.json`), não para processos que a extensão abre: ficam para quem roda os scripts por tarefa; a extensão usa a `DiagnosticCollection` com as mesmas regex |
+| `.vscode/launch.json` | Corrigido na F0 | O caminho `D:\valuc\tcc\...` no JSON virava tabulação (`\t`); agora com `/` |
+
+Achados com as saídas reais, registrados no FLUXO: codificação CP850, fim de linha misturado,
+mensagens do PowerShell quebradas em 120 colunas, IMEM cheia recusada pelo ligador, `BUILD` que nunca
+aparece (mudança 8), códigos de saída do `trocar_programa` além do contrato, `resumo.txt` com vírgula e
+ponto, `-Detect` sem placa em 37 s. Falta uma saída real de gravação com a placa ligada (conferir na F2).
 
 ## Fases
 
@@ -196,7 +226,8 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
   comparando as datas.
 - Nenhuma ação dispara sozinha ao salvar arquivos (o VS Code do usuário salva automaticamente): tudo
   roda só sob demanda. Os watchers (apps, `build/execucoes/`) só atualizam a tela.
-- Confirmar que `run_tb.ps1 tb_program -App` para quando o `build_sw` falha (programa que não cabe).
+- ~~Confirmar que `run_tb.ps1 tb_program -App` para quando o `build_sw` falha~~: para, mas abortado
+  pelo `NativeCommandError`, sem o status `BUILD` (F0, mudança 8).
 - Identificação USB exata do adaptador da placa (fabricante e produto, ex.: `VID_0403&PID_6010`):
   conferir com a placa ligada antes da mudança 4.
 - As etapas do indicador dependem do texto do `vivado.log`; as regex vão para o FLUXO e, se o Vivado
@@ -206,8 +237,10 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
 
 ## Checklist de execução
 
-- [ ] F0
-- [ ] Mudança 5 nos scripts do processador (descritor `processador.json` com nome, contrato e arquivos)
+- [x] F0 (09/12): esqueleto limpo, 22 testes de parser passando com saídas reais; rascunho na tag
+  `rascunho-2026-12-09`
+- [ ] Mudança 5 nos scripts do processador (descritor `processador.json` com nome, contrato e arquivos),
+  de preferência junto com a 8
 - [ ] F1
 - [ ] F2
 - [ ] F3
