@@ -103,6 +103,12 @@
         "icon": "$(pinned)"
       },
       {
+        "command": "riscv.compararBases",
+        "title": "Comparar bases",
+        "category": "RISC-V",
+        "icon": "$(table)"
+      },
+      {
         "command": "riscv.abrirRelatorioBase",
         "title": "Abrir relatório de timing",
         "category": "RISC-V",
@@ -137,6 +143,12 @@
         "title": "Mostrar saída",
         "category": "RISC-V",
         "icon": "$(output)"
+      },
+      {
+        "command": "riscv.verUltimoJob",
+        "title": "Ver resultado do último job",
+        "category": "RISC-V",
+        "icon": "$(history)"
       },
       {
         "command": "riscv.configurar",
@@ -359,6 +371,14 @@
         {
           "command": "riscv.menuJob",
           "when": "false"
+        },
+        {
+          "command": "riscv.compararBases",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.verUltimoJob",
+          "when": "riscv.ativo"
         }
       ],
       "view/title": [
@@ -386,6 +406,11 @@
           "command": "riscv.atualizar",
           "when": "view == riscv.programas",
           "group": "1_mais@2"
+        },
+        {
+          "command": "riscv.compararBases",
+          "when": "view == riscv.bases",
+          "group": "navigation@0"
         },
         {
           "command": "riscv.escolherBase",

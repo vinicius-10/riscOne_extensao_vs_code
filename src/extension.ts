@@ -11,6 +11,8 @@ import { Base, descobrirBases, listarApps, pastaRuns } from './descoberta';
 import { CONTRATO_SEM_DESCRITOR, lerDescritor, situacaoContrato } from './descritor';
 import { Estado } from './estado';
 import { JobRunner } from './jobs';
+import { PainelComparacao } from './painel/comparacao';
+import { PainelUltimoJob } from './painel/ultimoJob';
 import { BarraDeStatus, EstadoDescritor } from './statusbar';
 import { Testbenches } from './testes';
 
@@ -40,7 +42,9 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
     const acoes = new Acoes(raiz, jobs, estado);
     const testes = new Testbenches(raiz, jobs, estado, acoes);
     const barra = new BarraDeStatus(raiz, jobs, () => desc, estado);
-    ctx.subscriptions.push(jobs, estado, testes, barra);
+    const comparacao = new PainelComparacao(raiz, estado);
+    const ultimoJob = new PainelUltimoJob(raiz, jobs);
+    ctx.subscriptions.push(jobs, estado, testes, barra, comparacao, ultimoJob);
 
     // ---- Árvores ----
     const arvores = {
@@ -100,6 +104,7 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
     const baseDe = (x: Base | No): Base => (x as No).base ?? (x as Base);
 
     reg('riscv.mostrarSaida', () => jobs.saida.show());
+    reg('riscv.verUltimoJob', () => ultimoJob.abrir());
     reg('riscv.configurar', async () => {
         if (await escolherProjeto(raiz)) { await escolherPastaApps(raiz); }
     });
@@ -183,6 +188,7 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
     reg('riscv.usarBase', (x: Base | No) => estado.selecionarBase(baseDe(x)));
     reg('riscv.fixarBase', (x: Base | No) => estado.alternarFixa(baseDe(x)));
     reg('riscv.desafixarBase', (x: Base | No) => estado.alternarFixa(baseDe(x)));
+    reg('riscv.compararBases', () => comparacao.abrir());
     reg('riscv.abrirRelatorioBase', (x: Base | No) => vscode.window.showTextDocument(vscode.Uri.file(baseDe(x).relatorio)));
 
     // Placa (U parte 1)

@@ -22,8 +22,9 @@ export class Acoes {
     private falhou(titulo: string, r: JobResult, detalhe?: string, ...extras: string[]) {
         if (r.naoIniciado) { return; }
         if (r.cancelado) { vscode.window.showWarningMessage(`${titulo}: cancelado.`); return; }
-        vscode.window.showErrorMessage(`${titulo}: ${detalhe ?? `falhou (código ${r.codigo})`}.`, ...extras, 'Mostrar saída').then(esc => {
+        vscode.window.showErrorMessage(`${titulo}: ${detalhe ?? `falhou (código ${r.codigo})`}.`, ...extras, 'Ver resultado', 'Mostrar saída').then(esc => {
             if (esc === 'Mostrar saída') { this.jobs.saida.show(); }
+            else if (esc === 'Ver resultado') { vscode.commands.executeCommand('riscv.verUltimoJob'); }
             else if (esc === 'Ver problemas') { vscode.commands.executeCommand('workbench.actions.view.problems'); }
         });
     }

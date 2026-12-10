@@ -34,3 +34,9 @@ export function textoOcupacaoLongo(o: Ocupacao): string {
     return `código ${o.codigo} de ${o.imem} B na IMEM; dados+bss até 0x${o.fimDados.toString(16).toUpperCase()} ` +
         `de ${o.dmem} B na DMEM (a pilha desce do fim)`;
 }
+
+/** "2026-12-09 21:48", o formato do historico.csv (ordena como texto). */
+export function dataIso(d: Date): string {
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}

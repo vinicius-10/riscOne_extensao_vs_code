@@ -143,7 +143,8 @@ export class BarraDeStatus implements vscode.Disposable {
             const estado = u.cancelado ? 'cancelado' : u.codigo === 0 ? duracao(u.segundos) : `código ${u.codigo}`;
             it.text = `${icone} ${u.nome} · ${estado}`;
             it.tooltip = `Último job: ${u.nome}, ${u.cancelado ? 'cancelado' : `código ${u.codigo}`}, ` +
-                `${duracao(u.segundos)}, terminou às ${new Date(u.fim).toLocaleTimeString('pt-BR')}\nClique para ver a saída`;
+                `${duracao(u.segundos)}, terminou às ${new Date(u.fim).toLocaleTimeString('pt-BR')}\nClique para ver o resultado`;
+            it.command = 'riscv.verUltimoJob';
             it.show();
             return;
         }
@@ -153,6 +154,7 @@ export class BarraDeStatus implements vscode.Disposable {
             '', 'Clique para ver o log, a saída ou cancelar',
         ];
         it.tooltip = linhasTooltip.join('\n');
+        it.command = 'riscv.menuJob';
         if (n > 1) {
             it.text = `$(sync~spin) ${n} jobs`;
         } else {

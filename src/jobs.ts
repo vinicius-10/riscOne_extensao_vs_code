@@ -53,10 +53,14 @@ export class Job {
 
 export interface UltimoJob {
     nome: string;
+    spec: JobSpec;
     codigo: number;
     cancelado: boolean;
     segundos: number;
+    inicio: number;
     fim: number;
+    /** Saída do job (para o painel "Último job"). */
+    linhas: string[];
 }
 
 const CHAVE_DURACOES = 'riscv.duracoes';
@@ -167,7 +171,7 @@ export class JobRunner implements vscode.Disposable {
             const estado = job.cancelado ? 'cancelado' : `código ${codigo}`;
             this.saida.appendLine(`[fim] ${job.nome}: ${estado} (${duracao(segundos)})`);
             if (!job.cancelado) { this.guardarDuracao(job.nome, segundos); }
-            this.ultimo = { nome: job.nome, codigo, cancelado: job.cancelado, segundos, fim: Date.now() };
+            this.ultimo = { nome: job.nome, spec, codigo, cancelado: job.cancelado, segundos, inicio: job.inicio ?? Date.now(), fim: Date.now(), linhas: linhasJob };
             job.resolve({ codigo, cancelado: job.cancelado, linhas: linhasJob, segundos });
             this.proximoDaFila();
             this.mudou.fire();

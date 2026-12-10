@@ -36,7 +36,8 @@ function subpastas(dir: string | undefined): string[] {
     }
 }
 
-function ler(arquivo: string, limite?: number): string {
+/** Texto do arquivo (UTF-8), só os primeiros `limite` bytes se dado; vazio se não existe. */
+export function ler(arquivo: string, limite?: number): string {
     try {
         if (!limite) { return fs.readFileSync(arquivo, 'utf8'); }
         const fd = fs.openSync(arquivo, 'r');
