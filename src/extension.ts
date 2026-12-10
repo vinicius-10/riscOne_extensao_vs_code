@@ -45,10 +45,11 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
 
     const jobs = new JobRunner(raiz, ctx.workspaceState, () => desc.bloqueio);
     const estado = new Estado(ctx.workspaceState);
-    const acoes = new Acoes(raiz, jobs, estado, contrato);
+    const acoes = new Acoes(raiz, jobs, estado, contrato, ctx.extensionPath);
     const testes = new Testbenches(raiz, jobs, estado, acoes);
     const execucoes = new Execucoes(raiz, jobs);
-    jobs.vivadoExterno = () => execucoes.vivadoRodando();
+    // A run pedida à GUI pela ponte roda fora dos jobs, mas ocupa o Vivado como eles (a em lote já é um job).
+    jobs.vivadoExterno = () => execucoes.vivadoRodando() || estado.rodandoImpl?.via === 'ponte';
     const barra = new BarraDeStatus(raiz, jobs, () => desc, estado, execucoes);
     const comparacao = new PainelComparacao(raiz, estado);
     const ultimoJob = new PainelUltimoJob(raiz, jobs);
@@ -224,6 +225,7 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
         const b = await buscarBase(estado);
         if (b) { await estado.selecionarBase(b); }
     });
+    reg('riscv.rodarImplGui', (run: string) => acoes.rodarImplGui(run));
     reg('riscv.usarBase', (x: Base | No) => estado.selecionarBase(baseDe(x)));
     reg('riscv.fixarBase', (x: Base | No) => estado.alternarFixa(baseDe(x)));
     reg('riscv.desafixarBase', (x: Base | No) => estado.alternarFixa(baseDe(x)));

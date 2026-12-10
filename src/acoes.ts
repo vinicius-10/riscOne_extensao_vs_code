@@ -13,7 +13,11 @@ import { Estado } from './estado';
 import { ambiente, projetoVivado } from './config';
 import { temRecurso } from './descritor';
 import { duracao, JobResult, JobRunner } from './jobs';
-import { decodificarCp850, erroBuildSw, erroPowerShell, linhas, Ocupacao, ocupacaoBuildSw, ResultadoPlaca, resultadoPlaca, resultadoTroca, timingDoResumo } from './parse';
+import {
+    decodificarCp850, erroBuildSw, erroPowerShell, linhas, Ocupacao, ocupacaoBuildSw, RespostaPonte, respostaPonte, ResultadoPlaca, resultadoLote, resultadoPlaca,
+    resultadoTroca, timingDoResumo,
+} from './parse';
+import { caminhoDaRun, etapaDaRun, fimDaRun, lerBatimentos, pastaDaRun, pedir, processosDaRun, processosVivado } from './ponte';
 import { dataCurta, textoOcupacao, textoTiming } from './textos';
 
 /** Presets de diretivas da "Nova base" (parâmetros do synth.ps1, FLUXO §5). */
@@ -35,6 +39,8 @@ export class Acoes {
         private readonly estado: Estado,
         /** Versão do contrato dos scripts (processador.json). */
         private readonly contrato: () => string,
+        /** Pasta da extensão (os Tcl da ponte e do lote ficam em tcl/). */
+        private readonly extensao: string,
     ) { }
 
     /**
@@ -275,6 +281,183 @@ export class Acoes {
         base.timing ??= timingDoResumo(texto); // o resumo.txt recém-escrito pode estar preso (antivírus)
         await this.estado.selecionarBase(base);
         return base;
+    }
+
+    // ---- Implementação da GUI sem checkpoint (FLUXO §7.1) ----
+
+    /**
+     * Roda uma implementação da GUI que ainda não tem checkpoint roteado: quem roda é sempre o Vivado, pela
+     * ponte na GUI aberta ou num Vivado em lote com a GUI fechada; recusa quando seriam dois Vivados no
+     * projeto. Acompanha pela pasta da run e, no fim, oferece usar a base nova.
+     */
+    async rodarImplGui(run: string) {
+        const xpr = projetoVivado(this.raiz);
+        if (!xpr || !/^[A-Za-z0-9_]+$/.test(run)) {
+            vscode.window.showWarningMessage(xpr ? `Nome de implementação inválido: ${run}.` : 'Projeto do Vivado não configurado.');
+            return;
+        }
+        if (this.estado.rodandoImpl) {
+            vscode.window.showWarningMessage(`${this.estado.rodandoImpl.run} ainda está rodando: espere ela terminar para rodar outra.`);
+            return;
+        }
+        // A ponte escreve em <pasta acima da do .xpr>/build/ponte_vivado (a raiz do processador, em geral).
+        const raizPonte = path.dirname(path.dirname(xpr));
+        const caminho = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Conferindo o Vivado para rodar ${run}` },
+            async () => caminhoDaRun(await processosVivado(), lerBatimentos(raizPonte), xpr, run, Date.now()));
+        if (caminho.tipo === 'recusa') {
+            const pids = caminho.pids.join(', ');
+            if (caminho.motivo === 'ja_rodando') {
+                vscode.window.showInformationMessage(`${run} já está rodando (PID ${pids}): ela vira base quando terminar.`);
+            } else if (caminho.motivo === 'duas_guis') {
+                vscode.window.showErrorMessage(`Duas GUIs do Vivado estão com o projeto aberto (PID ${pids}): feche uma e tente de novo.`);
+            } else if (caminho.motivo === 'ponte_ocupada') {
+                vscode.window.showWarningMessage(`A GUI do Vivado (PID ${pids}) está ocupada e não respondeu: tente de novo quando ela estiver livre.`);
+            } else {
+                const comando = `source {${path.join(this.extensao, 'tcl', 'ponte_vivado.tcl').replace(/\\/g, '/')}}`;
+                const b = await vscode.window.showWarningMessage(
+                    `A GUI do Vivado está aberta (PID ${pids}) sem a ponte da extensão. Rodar ${run} em lote agora seriam dois Vivados no ` +
+                    'mesmo projeto: carregue a ponte na GUI (com o projeto aberto) e escolha a implementação de novo.', 'Copiar o comando');
+                if (b) {
+                    await vscode.env.clipboard.writeText(comando);
+                    vscode.window.showInformationMessage(`Copiado: ${comando}. Cole no Tcl Console da GUI do Vivado. Para carregar sempre, ` +
+                        'ponha essa linha no Vivado_init.tcl.');
+                }
+            }
+            return;
+        }
+        const inicio = Date.now();
+        this.estado.rodandoImpl = { run, via: caminho.tipo, inicio };
+        this.estado.avisar();
+        const pastaRun = pastaDaRun(xpr, run);
+        const timer = setInterval(() => {
+            const etapa = etapaDaRun(pastaRun, inicio).etapa;
+            if (this.estado.rodandoImpl && etapa !== this.estado.rodandoImpl.etapa) { this.estado.rodandoImpl.etapa = etapa; this.estado.avisar(); }
+        }, 2000);
+        try {
+            const fim = caminho.tipo === 'ponte' ? await this.rodarPelaPonte(raizPonte, xpr, run) : await this.rodarEmLote(xpr, run);
+            if (fim !== 'ok') { return; }
+            const segundos = (Date.now() - inicio) / 1000;
+            let base: Base | undefined;
+            for (let i = 0; i < 10 && !base; i++) {   // o checkpoint e o relatório já estão escritos; o antivírus pode segurar
+                base = descobrirBases(this.raiz, xpr).find(b => b.fonte === 'gui' && b.nome === run && b.data.getTime() >= inicio - 2000);
+                if (!base) { await new Promise(r => setTimeout(r, 1000)); }
+            }
+            if (!base) {
+                vscode.window.showWarningMessage(`${run} terminou em ${duracao(segundos)}, mas o checkpoint roteado não apareceu na pasta da run.`);
+                return;
+            }
+            const esc = await vscode.window.showInformationMessage(`${run} rodou em ${duracao(segundos)}: ${textoTiming(base.timing)}.`, 'Usar como base');
+            if (esc) { await this.estado.selecionarBase(base); }
+        } finally {
+            clearInterval(timer);
+            this.estado.rodandoImpl = undefined;
+            this.estado.avisar();
+            this.jobs.proximoDaFila();   // a run pela ponte segurava os jobs com Vivado
+        }
+    }
+
+    /** Pedido à ponte; mostra o erro e devolve undefined se ela não respondeu. */
+    private async pedirPonte(raizPonte: string, linha: string): Promise<RespostaPonte | undefined> {
+        const r = await pedir(raizPonte, linha);
+        if (r.texto !== undefined) { return respostaPonte(r.texto); }
+        vscode.window.showErrorMessage(r.falha === 'ninguem'
+            ? 'A GUI do Vivado não pegou o pedido em 10 s (a ponte parou ou o projeto foi fechado). Tente de novo.'
+            : 'A GUI do Vivado pegou o pedido e não respondeu em 1 min. Confira a GUI (Design Runs) antes de tentar de novo.');
+        return undefined;
+    }
+
+    /** Recusa synth_desatualizado: pergunta se roda assim mesmo. */
+    private async confirmarSynth(r: RespostaPonte): Promise<boolean> {
+        const s = r.runs.find(x => x.run === 'synth_1');
+        const esc = await vscode.window.showWarningMessage(
+            `A síntese da GUI (synth_1) está ${s && s.progresso < 100 ? 'incompleta' : 'desatualizada'}.`,
+            {
+                modal: true,
+                detail: 'Rodando a implementação assim mesmo, o Vivado pode refazer o synth_1 antes, e refazer a síntese reseta as outras ' +
+                    'implementações da GUI (elas perdem o checkpoint). Para evitar, rode o synth_1 na GUI antes.',
+            }, 'Rodar assim mesmo');
+        return esc === 'Rodar assim mesmo';
+    }
+
+    /** Pela ponte: confere o estado da run, pede o rodar e acompanha até o fim. */
+    private async rodarPelaPonte(raizPonte: string, xpr: string, run: string): Promise<'ok' | undefined> {
+        const est = await this.pedirPonte(raizPonte, `estado ${run}`);
+        if (!est) { return undefined; }
+        const info = est.runs.find(x => x.run === run);
+        if (!est.ok || !info) { vscode.window.showErrorMessage(`A GUI do Vivado recusou ${run}: ${est.texto}`); return undefined; }
+        const inicio = Date.now();
+        // Na fila da GUI: só acompanha. "Running" sem processo nenhum (já conferido): fantasma de um Vivado morto.
+        if (!/Queued/i.test(info.status)) {
+            let opcoes = /Running/i.test(info.status) ? ' reiniciar' : '';
+            for (;;) {
+                const r = await this.pedirPonte(raizPonte, `rodar ${run}${opcoes}`);
+                if (!r) { return undefined; }
+                if (r.ok) { break; }
+                if (r.codigo === 'synth_desatualizado' && !opcoes.includes('forcar') && await this.confirmarSynth(r)) { opcoes += ' forcar'; continue; }
+                if (r.codigo !== 'synth_desatualizado') { vscode.window.showErrorMessage(`A GUI do Vivado não rodou ${run}: ${r.texto}`); }
+                return undefined;
+            }
+        }
+        const fim = await this.acompanharRun(raizPonte, xpr, run, inicio);
+        const log = path.join(pastaDaRun(xpr, run), 'runme.log');
+        const abrirLog = (b?: string) => { if (b) { vscode.window.showTextDocument(vscode.Uri.file(log)); } };
+        if (fim === 'erro') { vscode.window.showErrorMessage(`${run} falhou na GUI do Vivado.`, 'Abrir runme.log').then(abrirLog); }
+        else if (fim === 'parou') { vscode.window.showErrorMessage(`${run} parou sem terminar: nenhum processo roda mais a implementação.`, 'Abrir runme.log').then(abrirLog); }
+        else if (fim === 'cancelado') {
+            vscode.window.showWarningMessage(`${run}: cancelado. A GUI pode mostrar a run como "Running" até ela ser rodada de novo (pela extensão, ` +
+                'que reinicia sozinha, ou com Reset Runs na GUI).');
+        }
+        return fim === 'ok' ? 'ok' : undefined;
+    }
+
+    /**
+     * Acompanha uma run lançada pela ponte pela pasta dela (marcadores e runme.log), com a notificação de
+     * progresso. Log parado por 1 min: confere se algum processo ainda roda a run (silêncio não é travamento)
+     * e, sem nenhum, se ela não está na fila da GUI. Cancelar mata a árvore do runme.bat.
+     */
+    private acompanharRun(raizPonte: string, xpr: string, run: string, inicio: number): Promise<'ok' | 'erro' | 'parou' | 'cancelado'> {
+        const pastaRun = pastaDaRun(xpr, run);
+        return Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `${run} na GUI do Vivado`, cancellable: true },
+            (prog, token) => new Promise<'ok' | 'erro' | 'parou' | 'cancelado'>(resolve => {
+                let conferido = inicio, conferindo = false;
+                const acabar = (x: 'ok' | 'erro' | 'parou' | 'cancelado') => { clearInterval(timer); resolve(x); };
+                const timer = setInterval(async () => {
+                    const fim = fimDaRun(pastaRun, inicio);
+                    if (fim) { acabar(fim); return; }
+                    const { etapa, atividade } = etapaDaRun(pastaRun, inicio);
+                    prog.report({ message: [etapa ?? 'começando', duracao((Date.now() - inicio) / 1000)].join(' · ') });
+                    if (conferindo || Date.now() - Math.max(atividade ?? 0, conferido) < 60000) { return; }
+                    conferindo = true;
+                    try {
+                        if (processosDaRun(await processosVivado(), xpr, run).length || fimDaRun(pastaRun, inicio)) { return; }
+                        const r = await pedir(raizPonte, `estado ${run}`, { espera: 5000, total: 15000, intervalo: 200 });
+                        const status = r.texto ? respostaPonte(r.texto).runs.find(x => x.run === run)?.status : undefined;
+                        if (!status || !/Queued/i.test(status)) { acabar('parou'); }
+                    } finally { conferido = Date.now(); conferindo = false; }
+                }, 2000);
+                token.onCancellationRequested(async () => {
+                    for (const p of processosDaRun(await processosVivado(), xpr, run)) {
+                        cp.execFile('taskkill', ['/T', '/F', '/PID', String(p.pid)], { windowsHide: true }, () => undefined);
+                    }
+                    acabar('cancelado');
+                });
+            })));
+    }
+
+    /** Com a GUI fechada: tcl/rodar_run.ps1 (Vivado em lote) como job, que já mostra a etapa do runme.log. */
+    private async rodarEmLote(xpr: string, run: string, forcar = false): Promise<'ok' | undefined> {
+        const titulo = `${run} (Vivado em lote)`;
+        const r = await this.comProgresso(titulo, () => this.jobs.run({
+            script: path.join(this.extensao, 'tcl', 'rodar_run.ps1'), args: ['-Projeto', xpr, '-Run', run, ...(forcar ? ['-Forcar'] : [])],
+            vivado: true, ferramentas: ['vivado'], log: path.join(pastaDaRun(xpr, run), 'runme.log'),
+        }));
+        const res = resultadoLote(r.linhas);
+        if (res?.ok && !r.cancelado) { return 'ok'; }
+        if (res?.codigo === 'synth_desatualizado' && !forcar) {
+            return await this.confirmarSynth(res) ? this.rodarEmLote(xpr, run, true) : undefined;
+        }
+        this.falhou(titulo, r, res ? res.texto : erroPowerShell(r.linhas.join('\n')) ?? 'o Vivado não deu resultado (ver a saída)');
+        return undefined;
     }
 
     /** Grava o .bit de uma base do synth.ps1 -Bitstream (programar_placa -Base, contrato 1.6.0). */

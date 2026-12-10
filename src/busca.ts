@@ -39,6 +39,7 @@ const BOTAO_DESAFIXAR: vscode.QuickInputButton = { iconPath: new vscode.ThemeIco
 /**
  * Busca de bases: separadas por fonte, com WNS, Fmax, data e diretivas/estratégia (o filtro também
  * procura nelas). Ordena por data ou por WNS pelo botão do título; fixa/desafixa pelo botão de cada item.
+ * Escolher uma implementação da GUI sem checkpoint manda rodá-la e devolve undefined.
  */
 export function buscarBase(estado: Estado, placeHolder = 'Base para gerar o bitstream'): Promise<Base | undefined> {
     return new Promise(resolve => {
@@ -69,11 +70,11 @@ export function buscarBase(estado: Estado, placeHolder = 'Base para gerar o bits
                 }
             }
             if (estado.implsSemCheckpoint.length) {
-                itens.push({ label: 'Implementações da GUI sem checkpoint (precisam rodar)', kind: vscode.QuickPickItemKind.Separator });
+                itens.push({ label: 'Implementações da GUI sem checkpoint (escolher roda no Vivado)', kind: vscode.QuickPickItemKind.Separator });
                 for (const i of estado.implsSemCheckpoint) {
                     itens.push({
                         label: `$(circle-slash) ${i.nome}`,
-                        description: `precisa rodar${i.atual ? ' · ativa na GUI' : ''}`,
+                        description: `${estado.rodandoImpl?.run === i.nome ? 'rodando…' : 'precisa rodar'}${i.atual ? ' · ativa na GUI' : ''}`,
                         detail: [i.estrategia, i.descricao].filter(x => x).join(' · '),
                         impl: i,
                     });
@@ -96,10 +97,8 @@ export function buscarBase(estado: Estado, placeHolder = 'Base para gerar o bits
             const it = qp.selectedItems[0];
             escolhida = it?.base;
             qp.hide();
-            if (it?.impl) {
-                vscode.window.showInformationMessage(`${it.impl.nome} ainda não tem checkpoint roteado: rode a implementação na GUI do ` +
-                    'Vivado até o fim (a extensão não escreve no projeto). Ela vira base aqui quando terminar.');
-            }
+            // Sem checkpoint: pede ao Vivado que rode (FLUXO §7.1); vira base quando terminar.
+            if (it?.impl) { vscode.commands.executeCommand('riscv.rodarImplGui', it.impl.nome); }
         });
         qp.onDidHide(() => { qp.dispose(); resolve(escolhida); });
         qp.show();

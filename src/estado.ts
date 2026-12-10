@@ -36,6 +36,8 @@ export class Estado implements vscode.Disposable {
     implsSemCheckpoint: ImplXpr[] = [];
     /** Base que a "Nova base" está criando agora (aparece na árvore com o ícone girando). */
     criandoBase?: { tag: string; app: string };
+    /** Implementação da GUI rodando a pedido da extensão (pela ponte ou em lote), com a etapa do runme.log. */
+    rodandoImpl?: { run: string; via: 'ponte' | 'lote'; inicio: number; etapa?: string };
     readonly builds = new Map<string, Build>();
     placa: { situacao: SituacaoPlaca; quando?: Date; detalhe?: string } = { situacao: 'nao-verificada' };
 

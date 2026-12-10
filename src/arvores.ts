@@ -133,6 +133,11 @@ export function arvoreBases(estado: Estado): Arvore {
                 tooltip: 'synth.ps1 rodando: a base aparece em "Em uso" quando terminar. Clique para ver o job.',
                 command: cmd('riscv.menuJob', 'Ver o job'),
             })] : []),
+            ...(estado.rodandoImpl ? [no(`Rodando ${estado.rodandoImpl.run}…`, {
+                description: [estado.rodandoImpl.etapa, estado.rodandoImpl.via === 'ponte' ? 'na GUI do Vivado' : 'Vivado em lote'].filter(x => x).join(' · '),
+                iconPath: new vscode.ThemeIcon('sync~spin'),
+                tooltip: 'Implementação da GUI rodando a pedido da extensão: vira base quando terminar (o checkpoint roteado aparece).',
+            })] : []),
             ...grupo('Em uso', 'emUso', sel ? [sel] : []),
             ...grupo('Fixadas', 'fixadas', estado.basesFixadas),
             ...grupo('Recentes', 'recentes', estado.basesRecentes.filter(b => !sel || chaveBase(b) !== chaveBase(sel))),

@@ -110,6 +110,20 @@ export function ehGui(p: Processo): boolean {
     return p.nome === 'vivado.exe' && !/\s-mode\s+(batch|tcl)\b/i.test(p.linha);
 }
 
+/** Pasta da run no projeto (o Dir= do .xpr é sempre o padrão $PRUNDIR/<run> neste projeto). */
+export function pastaDaRun(xpr: string, run: string): string {
+    return path.join(path.dirname(xpr), `${path.basename(xpr, '.xpr')}.runs`, run);
+}
+
+/** Processos que rodam a run: o cmd.exe do runme.bat e o cscript do rundef.js (o taskkill /T neles leva o resto). */
+export function processosDaRun(procs: Processo[], xpr: string, run: string): Processo[] {
+    const pasta = normalizar(pastaDaRun(xpr, run)) + '/';
+    return procs.filter(p => {
+        const l = normalizar(p.linha);
+        return l.includes(`${pasta}runme.bat`) || l.includes(`${pasta}rundef.js`);
+    });
+}
+
 export type Caminho =
     | { tipo: 'ponte'; pid: number }
     | { tipo: 'lote' }
@@ -122,11 +136,7 @@ export type Caminho =
  * GUI viva é de uma GUI fechada e não conta.
  */
 export function caminhoDaRun(procs: Processo[], batimentos: Batimento[], xpr: string, run: string, agora: number): Caminho {
-    const pastaRun = normalizar(path.join(path.dirname(xpr), `${path.basename(xpr, '.xpr')}.runs`, run)) + '/';
-    const rodando = procs.filter(p => {
-        const l = normalizar(p.linha);
-        return l.includes(`${pastaRun}runme.bat`) || l.includes(`${pastaRun}rundef.js`);
-    });
+    const rodando = processosDaRun(procs, xpr, run);
     if (rodando.length) { return { tipo: 'recusa', motivo: 'ja_rodando', pids: rodando.map(p => p.pid) }; }
     const projeto = normalizar(xpr);
     const vivas: number[] = [], ocupadas: number[] = [], semPonte: number[] = [];
