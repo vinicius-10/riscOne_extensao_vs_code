@@ -21,8 +21,8 @@ Se o formato de saída de um script mudar (linhas, arquivos, códigos de saída)
 documento **e** o parser da extensão no mesmo passo.
 
 **Versão do contrato:** campo `contrato` do `processador.json`, na raiz do processador (§12). Hoje
-**1.1.0**. Onde o comportamento mudou de uma versão para outra, a seção diz "até 1.0.0" / "desde
-1.1.0"; a extensão continua aceitando os scripts antigos (sem descritor = 1.0.0).
+**1.4.0**. Onde o comportamento mudou de uma versão para outra, a seção diz "até 1.0.0" / "desde
+1.1.0" etc.; a extensão continua aceitando os scripts antigos (sem descritor = 1.0.0).
 
 ---
 
@@ -33,6 +33,8 @@ documento **e** o parser da extensão no mesmo passo.
 | Vivado 2025.2 (`vivado.bat`, `xvlog.bat`, `xelab.bat`, `xsim.bat`) | `D:\ProgramFiles\AMDVitis\2025.2\Vivado\bin` (fora do PATH) | `-VivadoBin` ou `$env:VIVADO_BIN` |
 | riscv-gcc (xPack 15.2.0) | `D:\ProgramFiles\xpack-riscv-none-elf-gcc-15.2.0-1\bin` | `-GccBin` ou `$env:RISCV_GCC_BIN` |
 | pdfLaTeX (TeX Live 2021) | `D:\ProgramFiles\texlive\2021\bin\win32` | `-TexBin` ou `$env:TEXLIVE_BIN` |
+| Projeto do Vivado (desde 1.2.0) | `vivado/processador_riscV.xpr`; dele saem `<nome>.srcs` (RTL, sim, XDC, `.mem` instalados) e `<nome>.runs` (`-Run`) | `$env:RISCV_PROJETO_VIVADO`, senão `pastas.projetoVivado` do `processador.json` |
+| Pasta dos programas (desde 1.2.0) | `software/apps` | `$env:RISCV_PASTA_APPS`, senão `pastas.apps` do `processador.json` |
 | Shell | Windows PowerShell 5.1 (`powershell.exe`) | — |
 | Placa | Digilent Nexys A7-100T (`xc7a100tcsg324-1`), JTAG pelo USB | — |
 
@@ -40,6 +42,23 @@ documento **e** o parser da extensão no mesmo passo.
   **diretório de trabalho = raiz**. A extensão deve passar os caminhos de ferramenta como variáveis de
   ambiente (`VIVADO_BIN`, `RISCV_GCC_BIN`, `TEXLIVE_BIN`) a partir das configurações dela, e não como
   argumentos, porque nem todo script aceita todos os `-*Bin`.
+- **Caminhos configuráveis (desde 1.2.0, `scripts/comum.ps1`):** prioridade variável de ambiente >
+  `pastas` do descritor > caminho de sempre; absolutos ou relativos à raiz. A extensão passa
+  `RISCV_PROJETO_VIVADO` e `RISCV_PASTA_APPS` (absolutos) a partir das configurações `riscv.projetoVivado`
+  e `riscv.pastaApps`; o `build_sw` chamado por outro script herda as variáveis. As saídas não mudam de
+  lugar (`build/...`, `software/build/<app>/`). Quem resolve o quê: `build_sw` a pasta de apps (e o
+  projeto só no `-Install`); `run_tb`, `synth` e `trocar_programa` o projeto, logo no começo (antes do
+  `-List`/`-Compare` também); `programar_placa` o projeto só no `-Run`. Caminho que não existe =
+  `Write-Error` com a origem, código 1 (fixtures em `test/fixtures/caminhos/`):
+
+  ```text
+  Get-Caminho : Projeto do Vivado nao encontrado: D:\...\vivado\nao_existe.xpr (de variavel
+  RISCV_PROJETO_VIVADO)
+  ```
+
+  Origens: `variavel <NOME>`, `processador.json, pastas.<campo>`, `caminho padrao`. JSON quebrado:
+  `Get-Descritor : processador.json nao e um JSON valido: <caminho>`. O `erroPowerShell` tira o
+  `Get-Caminho : ` e junta a quebra de 120 colunas.
 - **Como reconhecer o workspace do processador:** existem `scripts/run_tb.ps1`,
   `software/build_sw.ps1` e `vivado/processador_riscV.xpr` na pasta aberta; desde o contrato 1.0.0 há
   também o `processador.json` na raiz (§12).
@@ -149,7 +168,7 @@ powershell -ExecutionPolicy Bypass -File .\software\build_sw.ps1 -List
 | `-Install` | copia os `.mem` para `vivado/processador_riscV.srcs/sources_1/imports/new/` (os da GUI/placa), com backup em `software/build/_backup/<aaaaMMdd_HHmmss>/` |
 | `-Opt` | nível de otimização do gcc (padrão `-Os`) |
 
-**Descobrir apps:** subpastas de `software/apps/` (hoje: `asm_exemplo`, `autoteste_perifericos`,
+**Descobrir apps:** subpastas da pasta de apps (§1; padrão `software/apps/`) (hoje: `asm_exemplo`, `autoteste_perifericos`,
 `autoteste_placa`, `calculadora`, `leds`, `selftest`). Não precisa chamar `-List`.
 
 **Saída em `software/build/<app>/`:** `<app>.elf`, `<app>.map`, `<app>.lst` (disassembly com fonte),
@@ -420,7 +439,7 @@ Com `-Sim`, linhas `netlist: [PASS] ...` e no fim `Simulacao do netlist: PASS` o
 O usuário cria implementações na GUI, cada uma com uma estratégia. A extensão **só lê**; nunca altera o
 `.xpr` nem nada em `vivado/processador_riscV.runs/`.
 
-- **Descobrir:** subpastas `vivado/processador_riscV.runs/<nome>/` que contêm `top_core_routed.dcp`
+- **Descobrir:** subpastas `<projeto>.runs/<nome>/` (§1; padrão `vivado/processador_riscV.runs/`) que contêm `top_core_routed.dcp`
   (ou `top_core_postroute_physopt.dcp`). Nem todas se chamam `impl_N` (ex.: `maior_esforco`); pastas
   vazias são runs nunca executados.
 - **Estratégia:** no `.xpr`, dentro de `<Run Id="<nome>" ...>`, o filho `<Strategy ...>` tem
@@ -443,7 +462,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\programar_placa.ps1 -Run impl
 powershell -ExecutionPolicy Bypass -File .\scripts\programar_placa.ps1 -Bit <arquivo.bit>
 ```
 
-Exatamente um de `<app>` / `-Run` / `-Bit`, ou `-Detect`. Usa `scripts/programar_placa.tcl` (Hardware
+Exatamente um de `<app>` / `-Run` / `-Bit`, ou `-Detect` (com ou sem `-Rapido`). Usa `scripts/programar_placa.tcl` (Hardware
 Manager em lote: `open_hw_manager` → `connect_hw_server` → `open_hw_target` → `program_hw_devices`).
 Grava só o FPGA (volátil); gravar na flash não está implementado.
 
@@ -466,7 +485,32 @@ Com `-Detect`, as linhas `bitstream:` e `gravado em` não aparecem e a última �
 - Código de saída: 0 ok (ou placa encontrada, com `-Detect`), 2 Vivado falhou/timeout, 3 sem placa.
 - Saída em `build/placa/` (apagada a cada execução): `vivado.log`, `stdout.txt`, `stderr.txt`.
 - O `-Detect` leva uns 15–20 s (abre o Vivado). Para um indicador "placa conectada" na extensão, não
-  rodar em laço: rodar sob demanda ou só antes de gravar.
+  rodar em laço: rodar sob demanda ou só antes de gravar. Com a placa (10/12, fixture
+  `placa/detect_com_placa.txt`): `alvo ...`, `dispositivo xc7a100t_0`, `OK`, `placa encontrada (16,7 s)`.
+- **Cabo ligado e chave POWER em OFF:** o `open_hw_target` falha (`ERROR: [Labtools 27-2269] No devices
+  detected on target ...`) e o script sai com **2** ("Vivado falhou"), sem `SEM_PLACA` (fixture
+  `placa/detect_chave_off.txt`). Correção proposta no processador (`catch` no `open_hw_target` →
+  `SEM_PLACA`, código 3), esperando o usuário.
+- **`-Detect -Rapido` (desde 1.3.0):** procura o adaptador USB-JTAG da Digilent nos dispositivos do
+  Windows (CIM, sem Vivado, sem administrador), cerca de 1,5 s com o processo inteiro. Critério: dispositivo
+  composto `USB\VID_0403&PID_6010\<série>` (FTDI FT2232H) presente, status OK, descrição do barramento
+  com `Digilent`. Não escreve em `build/placa/` e não cria registro de execução (§13). Fixtures
+  `placa/rapido_*.txt`:
+
+  ```text
+  adaptador USB\VID_0403&PID_6010\210292BF6B0E (Digilent USB Device)     (código 0)
+  placa encontrada (1,3 s)
+
+  SEM_PLACA nenhum adaptador USB-JTAG da Digilent conectado (USB\VID_0403&PID_6010)     (código 3)
+  Placa nao encontrada.
+  ```
+
+  Adaptador com status diferente de OK: `SEM_PLACA adaptador <id> (<descrição>) com status <status>`,
+  código 3. `-Rapido` sem `-Detect`: `Write-Error` `Use -Rapido junto com -Detect`, código 1.
+  **Limitação:** o adaptador é alimentado pelo USB, então com o cabo ligado e a chave POWER em OFF o
+  `-Rapido` diz "placa encontrada". Ele indica **cabo da placa conectado**, não FPGA ligado (e não
+  distingue a Nexys A7 de outra placa da Digilent com o mesmo FTDI): a extensão mostra "placa
+  conectada (USB)" e usa o `-Detect` normal antes de gravar.
 - Se a GUI do Vivado estiver com o Hardware Manager aberto na mesma placa, a gravação ainda funciona
   (os dois conversam com o mesmo `hw_server`), mas o usuário pode ver o estado da GUI desatualizado.
 
@@ -498,9 +542,9 @@ Código 0 se gerou sem erros, 1 caso contrário. Pode virar um botão "Compilar 
 > está no [plano](planos/2026-12-09-plano-extensao.md) (ex.: testbenches na aba Testing em vez de
 > árvore, app ativo e modo na barra de status, indicador de atividade). As mudanças nos scripts que o
 > plano pede entram neste documento quando forem feitas no processador: o descritor
-> `processador.json` e a correção do `build_sw` aninhado já entraram (§12, contrato 1.1.0); faltam os
-> caminhos configuráveis, o `-Detect -Rapido`, o `build/execucoes/`, o `synth.ps1 -Bitstream` e o
-> `programar_placa.ps1 -Base`.
+> `processador.json`, a correção do `build_sw` aninhado, os caminhos configuráveis, o `-Detect -Rapido`
+> e o `build/execucoes/` já entraram (§1, §8, §12, §13; contrato 1.4.0); faltam o
+> `synth.ps1 -Bitstream` e o `programar_placa.ps1 -Base`.
 
 1. **Painel lateral** (Activity Bar, ícone próprio) com árvores:
    - **Programas**: apps de `software/apps/`; ações Compilar, Simular (`tb_program -App`), Gerar
@@ -533,11 +577,15 @@ campos que não conhece. Lido em `src/descritor.ts`.
 {
   "nome": "processador_riscV",
   "descricao": "RV32I do TCC, Nexys A7-100T",
-  "contrato": "1.1.0",
+  "contrato": "1.4.0",
   "top": "top_core",
   "memorias": {
     "imem": { "arquivo": "program_bytes.mem" },
     "dmem": { "arquivo": "data.mem" }
+  },
+  "pastas": {
+    "projetoVivado": "vivado/processador_riscV.xpr",
+    "apps": "software/apps"
   }
 }
 ```
@@ -549,7 +597,7 @@ campos que não conhece. Lido em `src/descritor.ts`.
 | `top` | Módulo top da síntese | 1.0.0 |
 | `memorias.<nome>.arquivo` | Nome da imagem de memória (`program_bytes.mem`, `data.mem`) | 1.0.0 |
 | `memorias.<nome>.palavras`, `pilhaMinima` | Tamanhos (mudança 7 do plano; ainda não existem) | — |
-| `pastas.projetoVivado`, `pastas.apps` | Caminhos padrão (mudança 3 do plano; ainda não existem) | — |
+| `pastas.projetoVivado`, `pastas.apps` | Caminhos padrão, relativos à raiz (as variáveis de ambiente da §1 têm prioridade) | 1.2.0 |
 
 **Regra da versão** (a mesma do `docs/CONTRATO_SCRIPTS.md` do processador, onde fica o histórico do lado
 de lá): mudança compatível (parâmetro, linha ou arquivo novo, correção de um comportamento que o contrato
@@ -563,3 +611,49 @@ dos scripts. Sem `processador.json`, vale 1.0.0 (scripts de 09/12/2026).
 | :-- | :-- | :-- | :-- |
 | 1.0.0 | 2026-12-10 | Descritor `processador.json` na raiz; os scripts são os de 09/12/2026 | §12 |
 | 1.1.0 | 2026-12-10 | O `build_sw` falhando dentro de outro script não aborta mais quem chamou: `run_tb` com status `BUILD`, detalhe e resumo; `trocar_programa` e `synth` com as linhas de erro e o `Write-Error`, sem Vivado. Funções comuns em `scripts/comum.ps1` | §1, §4, §5, §6 |
+| 1.2.0 | 2026-12-10 | Caminhos configuráveis: `pastas` no descritor e as variáveis `RISCV_PROJETO_VIVADO` e `RISCV_PASTA_APPS` nos cinco scripts | §1, §12 |
+| 1.3.0 | 2026-12-10 | `programar_placa.ps1 -Detect -Rapido`: adaptador USB-JTAG pelo Windows, sem Vivado (cerca de 1,5 s) | §8 |
+| 1.4.0 | 2026-12-10 | Registro de execução em `build/execucoes/<script>-<pid>.json` | §13 |
+
+---
+
+## 13. Registro de execução `build/execucoes/` (desde 1.4.0)
+
+Para o indicador de atividade mostrar também os jobs rodados pelo terminal (ou pelo Claude), cada
+script cria `build/execucoes/<script>-<pid>.json` ao começar e grava `fim` e `codigo` no mesmo arquivo
+ao terminar (`finally`). A extensão observa a pasta com watcher (sem consultar processos em laço) e
+lê com `lerExecucao` (`src/parse.ts`). Fixtures em `test/fixtures/execucoes/`.
+
+```json
+{
+    "script":  "programar_placa",
+    "args":  [
+                 "-Detect"
+             ],
+    "pid":  11904,
+    "inicio":  "2026-12-10T09:17:21-03:00",
+    "log":  "D:\\valuc\\tcc\\processador_riscV\\build\\placa\\vivado.log",
+    "fim":  "2026-12-10T09:17:36-03:00",
+    "codigo":  3
+}
+```
+
+| Campo | Conteúdo |
+| :-- | :-- |
+| `script` | Nome do script sem `.ps1` (o mesmo do nome do arquivo) |
+| `args` | Parâmetros recebidos, normalizados como `-Nome valor` na ordem em que o PowerShell os ligou (nomeados antes dos posicionais): `run_tb tb_program -App selftest` vira `["-App","selftest","-Testbench","tb_program"]`; switch = só `-Nome` |
+| `pid` | `$PID` do `powershell.exe` que roda o script: é o PID do processo que a extensão abre, e é assim que ela reconhece os próprios jobs. Rodado no terminal com `.\scripts\x.ps1`, é o PID do próprio terminal |
+| `inicio`, `fim` | ISO 8601 com fuso, sem fração de segundo |
+| `log` | `vivado.log` que o script escreve (onde a extensão lê a etapa): `synth` → `build/synth/<tag>/` (`null` no `-ParseOnly`), `trocar_programa` → `build/programa/<app>/`, `programar_placa` → `build/placa/`; `run_tb` e `build_sw` → `null` |
+| `codigo` | Código de saída; erro, `Write-Error` ou Ctrl+C = 1 |
+
+- **Sem `fim`:** o script ainda roda, ou o processo foi morto (`taskkill`): a extensão confere se o PID
+  está vivo e mostra "interrompido".
+- **Sem registro:** o `build_sw` chamado por `run_tb`/`trocar_programa`/`synth` (variável
+  `RISCV_EXECUCAO_ANINHADA`, só durante a chamada), as consultas rápidas `run_tb -List`, `build_sw -List`,
+  `synth -Compare` e `programar_placa -Detect -Rapido`.
+- UTF-8 sem BOM, `ConvertTo-Json` do PowerShell 5.1 (recuo irregular, JSON válido). O arquivo é escrito
+  inteiro duas vezes (início e fim): lido no instante da escrita pode vir vazio ou cortado, e o
+  `lerExecucao` devolve `undefined` (ler de novo no próximo aviso do watcher).
+- Ficam os 20 registros mais recentes (por data de escrita), nunca o de um processo vivo.
+- O registro não muda o console nem o código de saída dos scripts.

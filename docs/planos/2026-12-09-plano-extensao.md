@@ -1,6 +1,6 @@
 # Plano da extensão do VS Code para o processador RISC-V
 
-Data: 2026-12-09 · Status: **F0 a F3 concluídas; mudanças 5 e 8 feitas no processador (contrato 1.1.0); F4 e F5 esperam as mudanças 3, 4, 6, 1 e 2** · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
+Data: 2026-12-09 · Status: **F0 a F3 concluídas; mudanças 5, 8, 3, 4 e 6 feitas no processador (contrato 1.4.0); F4 em andamento; F5 espera as mudanças 1 e 2** · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
 
 ## Objetivo e critério de pronto
 
@@ -302,7 +302,13 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
     sem checkpoint aparece, mas sem "Usar"
   - [ ] conferir com mais de uma base do `synth.ps1 -SaveDcp` (hoje só uma tag tem checkpoint); vem
     junto com a F5
-- [ ] Mudanças 3, 4 e 6 nos scripts do processador
+- [x] Mudanças 3, 4 e 6 nos scripts do processador (10/12, lote 2; commits `fc1ffd0`, `7e91423` e
+  `d264990`): contrato **1.4.0**; variáveis `RISCV_PROJETO_VIVADO` e `RISCV_PASTA_APPS` (prioridade
+  sobre `pastas` do descritor); `-Detect -Rapido` em cerca de 1,5 s pelo USB, que vê o cabo e não o
+  FPGA (com a chave POWER em OFF ainda diz "encontrada"); `build/execucoes/<script>-<pid>.json`.
+  Conferido aqui: diff, saídas reais nas fixtures (`placa/rapido_*`, `caminhos/`, `execucoes/`), FLUXO
+  §1, §8, §12 e §13, parsers (`lerExecucao`, linha `adaptador`) e `test/integracao/rodar.ps1`.
+  Pendente no processador, esperando o usuário: `-Detect` com a chave em OFF sai com 2 em vez de 3
 - [ ] F4
 - [ ] Mudanças 1 e 2 nos scripts do processador
 - [ ] F5
