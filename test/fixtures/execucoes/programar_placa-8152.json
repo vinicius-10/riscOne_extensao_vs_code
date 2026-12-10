@@ -1,0 +1,9 @@
+{
+    "script":  "programar_placa",
+    "args":  [
+                 "-Detect"
+             ],
+    "pid":  8152,
+    "inicio":  "2026-12-10T09:17:37-03:00",
+    "log":  "D:\\valuc\\tcc\\processador_riscV\\build\\placa\\vivado.log"
+}

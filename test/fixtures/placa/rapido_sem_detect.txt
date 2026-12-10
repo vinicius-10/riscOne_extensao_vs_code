@@ -1,0 +1,7 @@
+D:\valuc\tcc\processador_riscV\scripts\programar_placa.ps1 : Use -Rapido junto com -Detect
+No D:\valuc\tcc\processador_riscV\scripts\programar_placa.ps1:39 caractere:25
++     if (-not $Detect) { Write-Error 'Use -Rapido junto com -Detect' }
++                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : Microsoft.PowerShell.Commands.WriteErrorException,programar_placa.ps1
+ 

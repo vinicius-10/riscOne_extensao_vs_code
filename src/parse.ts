@@ -184,6 +184,8 @@ export interface ResultadoPlaca {
     semPlaca?: string;
     alvo?: string;
     dispositivo?: string;
+    /** -Detect -Rapido (contrato 1.3.0): "adaptador USB\VID_0403&PID_6010\<série> (Digilent USB Device)". */
+    adaptador?: string;
     bitstream?: string;
     /** "placa encontrada (15,8 s)" ou "placa gravada (... s)". */
     concluido?: 'encontrada' | 'gravada';
@@ -197,6 +199,7 @@ export function resultadoPlaca(texto: string): ResultadoPlaca {
         if ((m = /^SEM_PLACA (.+?)\s*$/.exec(l))) { r.semPlaca = m[1]; }
         else if ((m = /^alvo (.+?)\s*$/.exec(l))) { r.alvo = m[1]; }
         else if ((m = /^dispositivo (.+?)\s*$/.exec(l))) { r.dispositivo = m[1]; }
+        else if ((m = /^adaptador (.+?)\s*$/.exec(l))) { r.adaptador = m[1]; }
         else if ((m = /^bitstream: (.+\.bit) \(/.exec(l))) { r.bitstream = m[1]; }
         else if ((m = /^placa (encontrada|gravada) \(([\d.,]+) s\)/.exec(l))) {
             r.concluido = m[1] as 'encontrada' | 'gravada';
@@ -204,6 +207,37 @@ export function resultadoPlaca(texto: string): ResultadoPlaca {
         }
     }
     return r;
+}
+
+// ---- Registro de execução build/execucoes/<script>-<pid>.json (§13, contrato 1.4.0) ----
+
+export interface Execucao {
+    script: string;
+    args: string[];
+    pid: number;
+    inicio: Date;
+    /** vivado.log que o script escreve (etapa do indicador), se houver. */
+    log?: string;
+    /** Só quando o script terminou. */
+    fim?: Date;
+    codigo?: number;
+}
+
+/**
+ * Texto de um registro → execução. O script escreve o arquivo inteiro no começo e no fim: lido no meio
+ * da escrita ele pode vir vazio ou cortado, e aí devolve undefined (ler de novo no próximo aviso).
+ */
+export function lerExecucao(texto: string): Execucao | undefined {
+    let o: Record<string, unknown>;
+    try { o = JSON.parse(semBom(texto)); } catch { return undefined; }
+    if (!o || typeof o.script !== 'string' || typeof o.pid !== 'number' || typeof o.inicio !== 'string') { return undefined; }
+    const inicio = new Date(o.inicio);
+    if (isNaN(inicio.getTime())) { return undefined; }
+    const e: Execucao = { script: o.script, args: Array.isArray(o.args) ? o.args.map(String) : [], pid: o.pid, inicio };
+    if (typeof o.log === 'string' && o.log) { e.log = o.log; }
+    if (typeof o.fim === 'string' && !isNaN(new Date(o.fim).getTime())) { e.fim = new Date(o.fim); }
+    if (typeof o.codigo === 'number') { e.codigo = o.codigo; }
+    return e;
 }
 
 // ---- synth.ps1 (§5) e implementações da GUI (§7) ----

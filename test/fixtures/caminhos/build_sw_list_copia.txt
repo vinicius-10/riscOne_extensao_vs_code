@@ -1,0 +1,7 @@
+asm_exemplo
+autoteste_perifericos
+autoteste_placa
+calculadora
+leds
+selftest
+so_na_copia

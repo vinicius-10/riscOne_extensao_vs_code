@@ -1,0 +1,2 @@
+SEM_PLACA nenhum adaptador USB-JTAG da Digilent conectado (USB\VID_0403&PID_6010)
+Placa nao encontrada.

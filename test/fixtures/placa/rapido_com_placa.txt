@@ -1,0 +1,2 @@
+adaptador USB\VID_0403&PID_6010\210292BF6B0E (Digilent USB Device)
+placa encontrada (1,3 s)

@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { test } from 'node:test';
 import {
-    areaDoUtil, erroBuildSw, erroPowerShell, etapasTcl, etapaVivado, lerHistorico, linhas, ocupacaoBuildSw, parseNum,
+    areaDoUtil, erroBuildSw, erroPowerShell, etapasTcl, etapaVivado, lerExecucao, lerHistorico, linhas, ocupacaoBuildSw, parseNum,
     RE_GCC, RE_XVLOG, resultadoPlaca, resultadoRunTb, resultadoTroca, resumoDiretivas, runDoXpr,
     timingDoResumo, timingDoRpt,
 } from '../src/parse';
@@ -155,6 +155,52 @@ test('programar_placa -Detect sem placa', () => {
     const r = resultadoPlaca(fixture('placa/detect_sem_placa.txt'));
     assert.match(r.semPlaca!, /^nenhum alvo JTAG/);
     assert.equal(r.concluido, undefined);
+});
+
+test('programar_placa -Detect com a placa (pelo Vivado) e com a chave POWER desligada', () => {
+    const r = resultadoPlaca(fixture('placa/detect_com_placa.txt'));
+    assert.equal(r.alvo, 'localhost:3121/xilinx_tcf/Digilent/210292BF6B0EA');
+    assert.equal(r.dispositivo, 'xc7a100t_0');
+    assert.deepEqual([r.concluido, r.segundos], ['encontrada', 16.7]);
+    // Cabo ligado e chave em OFF: o open_hw_target falha e sai como "Vivado falhou" (código 2), sem SEM_PLACA.
+    const off = resultadoPlaca(fixture('placa/detect_chave_off.txt'));
+    assert.equal(off.semPlaca, undefined);
+    assert.equal(off.concluido, undefined);
+    assert.ok(linhas(fixture('placa/detect_chave_off.txt')).some(l => /No devices detected on target/.test(l)));
+});
+
+test('programar_placa -Detect -Rapido (contrato 1.3.0)', () => {
+    const com = resultadoPlaca(fixture('placa/rapido_com_placa.txt'));
+    assert.equal(com.adaptador, 'USB\\VID_0403&PID_6010\\210292BF6B0E (Digilent USB Device)');
+    assert.deepEqual([com.concluido, com.segundos, com.alvo], ['encontrada', 1.3, undefined]);
+    const sem = resultadoPlaca(fixture('placa/rapido_sem_placa.txt'));
+    assert.match(sem.semPlaca!, /^nenhum adaptador USB-JTAG da Digilent conectado/);
+    assert.equal(sem.concluido, undefined);
+    assert.equal(erroPowerShell(fixture('placa/rapido_sem_detect.txt')), 'Use -Rapido junto com -Detect');
+});
+
+test('caminhos configuráveis (contrato 1.2.0): erro com o caminho e a origem', () => {
+    assert.equal(erroPowerShell(fixture('caminhos/projeto_invalido_variavel.txt')),
+        'Projeto do Vivado nao encontrado: D:\\valuc\\tcc\\processador_riscV\\vivado\\nao_existe.xpr (de variavel RISCV_PROJETO_VIVADO)');
+    assert.equal(erroPowerShell(fixture('caminhos/apps_invalida_descritor.txt')),
+        'Pasta de apps nao encontrada: D:\\valuc\\tcc\\processador_riscV\\software\\nao_existe (de processador.json, pastas.apps)');
+    assert.match(erroPowerShell(fixture('caminhos/apps_invalida_variavel.txt'))!, /^Pasta de apps nao encontrad[ao]: D:\\nao\\existe \(de variavel RISCV_PASTA_APPS\)$/);
+    assert.ok(linhas(fixture('caminhos/build_sw_list_copia.txt')).includes('so_na_copia'));
+});
+
+test('registro de execução (contrato 1.4.0): terminado, código 3 e interrompido', () => {
+    const tb = lerExecucao(fixture('execucoes/run_tb-32720.json'))!;
+    assert.deepEqual([tb.script, tb.args, tb.pid, tb.log, tb.codigo], ['run_tb', ['-Testbench', 'tb_alu'], 32720, undefined, 0]);
+    assert.equal(tb.fim!.getTime() - tb.inicio.getTime(), 5000);
+    const placa = lerExecucao(fixture('execucoes/programar_placa-11904.json'))!;
+    assert.match(placa.log!, /build\\placa\\vivado\.log$/);
+    assert.equal(placa.codigo, 3);
+    const morto = lerExecucao(fixture('execucoes/programar_placa-8152.json'))!;
+    assert.deepEqual([morto.pid, morto.fim, morto.codigo], [8152, undefined, undefined]);
+    // Lido no meio da escrita: vazio ou cortado.
+    assert.equal(lerExecucao(''), undefined);
+    assert.equal(lerExecucao(fixture('execucoes/run_tb-32720.json').slice(0, 60)), undefined);
+    assert.ok(lerExecucao('\ufeff' + fixture('execucoes/run_tb-32720.json')));
 });
 
 test('synth: timing do resumo.txt', () => {

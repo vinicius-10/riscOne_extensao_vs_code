@@ -1,0 +1,8 @@
+Get-Caminho : Projeto do Vivado nao encontrado: D:\valuc\tcc\processador_riscV\vivado\nao_existe.xpr (de variavel 
+RISCV_PROJETO_VIVADO)
+No D:\valuc\tcc\processador_riscV\scripts\comum.ps1:37 caractere:30
++ ... etoVivado { Get-Caminho 'RISCV_PROJETO_VIVADO' 'projetoVivado' 'vivad ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : Microsoft.PowerShell.Commands.WriteErrorException,Get-Caminho
+ 

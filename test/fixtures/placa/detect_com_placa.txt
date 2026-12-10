@@ -1,0 +1,4 @@
+alvo localhost:3121/xilinx_tcf/Digilent/210292BF6B0EA
+dispositivo xc7a100t_0
+OK
+placa encontrada (16,7 s)

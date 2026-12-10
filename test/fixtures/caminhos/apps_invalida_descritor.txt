@@ -1,0 +1,8 @@
+Get-Caminho : Pasta de apps nao encontrada: D:\valuc\tcc\processador_riscV\software\nao_existe (de processador.json, 
+pastas.apps)
+No D:\valuc\tcc\processador_riscV\scripts\comum.ps1:41 caractere:26
++ ... PastaApps { Get-Caminho 'RISCV_PASTA_APPS' 'apps' 'software\apps' 'Pa ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : Microsoft.PowerShell.Commands.WriteErrorException,Get-Caminho
+ 

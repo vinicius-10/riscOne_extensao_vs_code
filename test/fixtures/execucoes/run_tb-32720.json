@@ -1,0 +1,12 @@
+{
+    "script":  "run_tb",
+    "args":  [
+                 "-Testbench",
+                 "tb_alu"
+             ],
+    "pid":  32720,
+    "inicio":  "2026-12-10T09:16:51-03:00",
+    "log":  null,
+    "fim":  "2026-12-10T09:16:56-03:00",
+    "codigo":  0
+}
