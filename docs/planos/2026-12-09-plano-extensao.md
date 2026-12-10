@@ -1,6 +1,6 @@
 # Plano da extensão do VS Code para o processador RISC-V
 
-Data: 2026-12-09 · Status: **F0, F1 e F2 concluídas; próximo passo F3** (mudanças 5 e 8 pendentes no processador) · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
+Data: 2026-12-09 · Status: **F0 a F3 concluídas; F4 e F5 esperam as mudanças 3, 4, 6, 1 e 2 no processador** (5 e 8 também pendentes) · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
 
 ## Objetivo e critério de pronto
 
@@ -285,7 +285,18 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
   - [ ] watchers: criar e apagar uma pasta de app de teste (pelo usuário) e ver a árvore e a busca
     atualizarem; Problemas do gcc e do xvlog no editor (pendente da F1)
   - [ ] botões ao passar o mouse nos itens e menu de contexto (o teste por cliques não mostra o hover)
-- [ ] F3
+- [x] F3 (09/12). Conferido com `test/integracao/rodar.ps1 -Etapas f3` e olhando o VS Code de teste:
+  - [x] "Comparação de bases": 57 linhas (43 tags do `historico.csv`, só `sem_atrib_base` com
+    checkpoint, e 14 implementações da GUI com WNS/TNS/Fmax do relatório de timing e LUTs/FFs/BRAM/DSP
+    do `top_core_utilization_placed.rpt`); filtro, fonte, "só as que servem de base", ordenação pelo
+    cabeçalho, ★ na selecionada, botões Usar e Relatório; a aba é reaproveitada
+  - [x] "Último job": ocupação do `build_sw` com medidores e link do `.lst`, tabela do `run_tb` com os
+    logs, troca (base, tempo do Vivado, "Gravar na placa") e placa; erro do script e últimas 40 linhas;
+    abre pelo indicador parado e por "Ver resultado" nas notificações de falha e acompanha o próximo job
+  - Decisão: a tabela mostra a **última** execução de cada tag (o `historico.csv` guarda todas); uma tag
+    sem checkpoint aparece, mas sem "Usar"
+  - [ ] conferir com mais de uma base do `synth.ps1 -SaveDcp` (hoje só uma tag tem checkpoint); vem
+    junto com a F5
 - [ ] Mudanças 3, 4 e 6 nos scripts do processador
 - [ ] F4
 - [ ] Mudanças 1 e 2 nos scripts do processador
