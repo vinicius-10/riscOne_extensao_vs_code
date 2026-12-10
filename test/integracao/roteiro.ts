@@ -8,6 +8,7 @@ import * as cp from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { lerDescritor, temRecurso } from '../../src/descritor';
 import type { Api } from '../../src/extension';
 import type { JobSpec } from '../../src/jobs';
 import { linhasComparacao } from '../../src/painel/comparacao';
@@ -111,6 +112,19 @@ export async function run(): Promise<void> {
             anotar(`      etapas vistas: ${[...vistas].join(', ') || '(nenhuma)'}`);
             assert.equal(r.codigo, 0);
             assert.deepEqual(resultadoRunTb(r.linhas.join('\n')).resumo, { passaram: 2, total: 2 });
+        });
+
+        await etapa('run_tb com o build_sw falhando: BUILD, segue e imprime o resumo (contrato 1.1.0)', async () => {
+            const json = path.join(vscode.workspace.workspaceFolders![0].uri.fsPath, 'processador.json');
+            const contrato = fs.existsSync(json) ? lerDescritor(fs.readFileSync(json, 'utf8')).descritor?.contrato : undefined;
+            if (!contrato || !temRecurso(contrato, '1.1.0')) { anotar(`      pulada: contrato ${contrato ?? '1.0.0 (sem descritor)'}`); return; }
+            const r = await jobs.run({ script: 'scripts/run_tb.ps1', args: ['tb_program', 'tb_alu', '-App', 'nao_existe'], vivado: false, ferramentas: ['xsim', 'gcc'], problemas: 'xvlog' });
+            const res = resultadoRunTb(r.linhas.join('\n'));
+            assert.equal(r.codigo, 1);
+            assert.deepEqual(res.tbs.map(t => [t.nome, t.status]), [['tb_program', 'BUILD'], ['tb_alu', 'PASS']]);
+            assert.match(res.tbs[0].detalhes[0], /^Programa nao encontrado: /);
+            assert.deepEqual(res.resumo, { passaram: 1, total: 2 });
+            anotar(`      contrato ${contrato}; detalhe: ${res.tbs[0].detalhes[0]}`);
         });
 
         await etapa('fila do Vivado: segundo job espera, sai da fila ao cancelar; etapa pelo vivado.log', async () => {
