@@ -20,15 +20,71 @@
   "contributes": {
     "commands": [
       {
+        "command": "riscv.compilar",
+        "title": "Compilar programa…",
+        "category": "RISC-V",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "riscv.rodarTestbenches",
+        "title": "Rodar testbenches…",
+        "category": "RISC-V",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "riscv.detectarPlaca",
+        "title": "Detectar placa (JTAG)",
+        "category": "RISC-V",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "riscv.cancelar",
+        "title": "Cancelar job",
+        "category": "RISC-V",
+        "icon": "$(stop-circle)"
+      },
+      {
         "command": "riscv.mostrarSaida",
         "title": "Mostrar saída",
         "category": "RISC-V",
         "icon": "$(output)"
+      },
+      {
+        "command": "riscv.configurar",
+        "title": "Escolher projeto do Vivado e pasta dos programas",
+        "category": "RISC-V"
+      },
+      {
+        "command": "riscv.abrirDescritor",
+        "title": "Abrir descritor do processador (processador.json)",
+        "category": "RISC-V"
+      },
+      {
+        "command": "riscv.menuProcessador",
+        "title": "Processador…",
+        "category": "RISC-V"
+      },
+      {
+        "command": "riscv.menuJob",
+        "title": "Job em andamento…",
+        "category": "RISC-V"
       }
     ],
     "configuration": {
       "title": "RISC-V TCC",
       "properties": {
+        "riscv.projetoVivado": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "markdownDescription": "Projeto do Vivado (`.xpr`) do processador, relativo à pasta do processador. Escolhido na primeira abertura; trocar pelo ⚙ da barra de status."
+        },
+        "riscv.pastaApps": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "markdownDescription": "Pasta dos programas (uma subpasta por programa), relativa à pasta do processador. Escolhida na primeira abertura; trocar pelo ⚙ da barra de status."
+        },
         "riscv.vivadoBin": {
           "type": "string",
           "default": "D:\\ProgramFiles\\AMDVitis\\2025.2\\Vivado\\bin",
@@ -43,6 +99,12 @@
           "type": "string",
           "default": "D:\\ProgramFiles\\texlive\\2021\\bin\\win32",
           "description": "Pasta bin do TeX Live (repassada como TEXLIVE_BIN)."
+        },
+        "riscv.limiteSemAtividade": {
+          "type": "number",
+          "default": 3,
+          "minimum": 0.1,
+          "markdownDescription": "Minutos sem saída nem crescimento do `vivado.log` até o indicador avisar \"sem atividade\". Só avisa; nunca cancela o job."
         }
       }
     },
@@ -75,7 +137,47 @@
           "line": 4
         }
       }
-    ]
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "riscv.compilar",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.rodarTestbenches",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.detectarPlaca",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.cancelar",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.mostrarSaida",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.configurar",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.abrirDescritor",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.menuProcessador",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.menuJob",
+          "when": "false"
+        }
+      ]
+    }
   },
   "scripts": {
     "compile": "tsc -p ./",
