@@ -2,7 +2,7 @@
 // (build/synth/<tag> com checkpoint roteado) e implementações da GUI (<nome>.runs/ ao lado do .xpr).
 import * as fs from 'fs';
 import * as path from 'path';
-import { etapasTcl, ImplXpr, implsDoXpr, resumoDiretivas, runDoXpr, Timing, timingDoResumo, timingDoRpt } from './parse';
+import { etapasTcl, ImplXpr, implsDoXpr, memoriasDoResumo, resumoDiretivas, runDoXpr, Timing, timingDoResumo, timingDoRpt } from './parse';
 
 export interface Base {
     /** synth = build/synth/<tag> do synth.ps1 (-Base); gui = implementação do projeto (-Run). */
@@ -19,6 +19,10 @@ export interface Base {
     diretivas: string;
     etapas: string[];
     estrategia?: string;
+    /** Tamanho das memórias (palavras) com que a base foi sintetizada (linha "memorias" do resumo.txt, contrato 1.8.0). */
+    memorias?: { imem: number; dmem: number };
+    /** Motivo de a base não servir para a troca (memórias de outro tamanho que o do processador.json). */
+    naoServe?: string;
     /** Implementação ativa na GUI (State="current" no .xpr). */
     atualNaGui?: boolean;
     data: Date;
@@ -99,11 +103,13 @@ export function descobrirBases(raiz: string, xpr: string | undefined): Base[] {
         const relatorio = path.join(pasta, 'resumo.txt');
         const etapas = etapasTcl(ler(path.join(pasta, 'run.tcl')));
         const bit = path.join(pasta, 'top_core.bit');
+        const resumo = ler(relatorio);
         bases.push({
             fonte: 'synth', nome, dcp, relatorio, etapas,
             bit: fs.existsSync(bit) ? bit : undefined,
             // Sem resumo.txt (o Vivado terminou sem o script, ou o arquivo está preso): o timing.rpt da mesma pasta.
-            timing: timingDoResumo(ler(relatorio)) ?? timingDoRpt(ler(path.join(pasta, 'timing.rpt'))),
+            timing: timingDoResumo(resumo) ?? timingDoRpt(ler(path.join(pasta, 'timing.rpt'))),
+            memorias: memoriasDoResumo(resumo),
             app: ler(path.join(pasta, 'app.txt')).trim() || undefined,
             diretivas: resumoDiretivas(etapas),
             data: fs.statSync(dcp).mtime,

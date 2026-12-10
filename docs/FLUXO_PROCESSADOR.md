@@ -21,7 +21,7 @@ Se o formato de saída de um script mudar (linhas, arquivos, códigos de saída)
 documento **e** o parser da extensão no mesmo passo.
 
 **Versão do contrato:** campo `contrato` do `processador.json`, na raiz do processador (§12). Hoje
-**1.7.0**. Onde o comportamento mudou de uma versão para outra, a seção diz "até 1.0.0" / "desde
+**1.8.0**. Onde o comportamento mudou de uma versão para outra, a seção diz "até 1.0.0" / "desde
 1.1.0" etc.; a extensão continua aceitando os scripts antigos (sem descritor = 1.0.0).
 
 ---
@@ -351,6 +351,12 @@ Pior folga por familia (ns; detalhe em familias_det.txt):
    ...
 ```
 
+- **Última linha, só no arquivo** (desde 1.8.0; o console não mostra): `memorias imem=1024 dmem=256`,
+  regex `^memorias imem=(\d+) dmem=(\d+)$` (em palavras). Vem do `MEM_DEPTH` com que a síntese montou
+  `instruction_memory` e `data_memory` (lido do `vivado.log`): descreve a base, não o descritor atual.
+  Sem esses parâmetros no log, a linha não sai: "tamanho desconhecido" (todas as bases de antes da 1.8.0
+  até serem refeitas). `synth -ParseOnly` também escreve a linha, mas acrescenta uma linha ao
+  `historico.csv` e sai com o código do timing da base.
 - Regex do timing: `^Timing: periodo ([\d.,]+) ns \| WNS (-?[\d.,]+) ns \| TNS (-?[\d.,]+) ns .*Fmax estimada ([\d.,]+) MHz`.
 - O `resumo.txt` mistura separadores: a linha `Timing:` usa vírgula (`WNS -0,224`), mas o consumo e a
   duração usam ponto (`total 0.161 W`, `2.9 min`). Fmax pode vir sem decimais (`96 MHz`).
@@ -442,6 +448,12 @@ Com `-Sim`, linhas `netlist: [PASS] ...` e no fim `Simulacao do netlist: PASS` o
   `vivado.log`, `build_sw.txt`, `stdout.txt` e, com `-Sim`, `top_core_funcsim.v` e logs do xsim.
 - Falha típica `o checkpoint base nao bate com os .mem da base` → base de antes do protótipo A ou `.mem`
   instalados trocados depois da implementação da GUI.
+- **Base com memórias de outro tamanho** que o do `processador.json` (desde 1.8.0): código **2**, sem
+  `.bit`; o console mostra `base: ...`, `Vivado falhou (codigo 1). Erros:` e o fim do log citando
+  `conferir_cobertura IMEM` (ou `DMEM`); a mensagem do Tcl (`IMEM: cobertura incompleta (...)`) só está
+  no `vivado.log`. A extensão não chega nisso: compara a linha `memorias` do `resumo.txt` da base (§5)
+  com o descritor e recusa a troca antes ("não serve para troca"). As implementações da GUI não têm
+  essa linha e não são conferidas.
 
 ---
 
@@ -624,7 +636,7 @@ Código 0 se gerou sem erros, 1 caso contrário. Pode virar um botão "Compilar 
 > plano pede entram neste documento quando forem feitas no processador: o descritor
 > `processador.json`, a correção do `build_sw` aninhado, os caminhos configuráveis, o `-Detect -Rapido`,
 > o `build/execucoes/`, o `synth.ps1 -Bitstream` e o `programar_placa.ps1 -Base` já entraram (§1, §2, §5,
-> §8, §12, §13; contrato 1.7.0). Falta só a mudança 7 (tamanhos das memórias no descritor).
+> §8, §12, §13) e, por último, a mudança 7, os tamanhos das memórias no descritor (contrato 1.8.0).
 
 1. **Painel lateral** (Activity Bar, ícone próprio) com árvores:
    - **Programas**: apps de `software/apps/`; ações Compilar, Simular (`tb_program -App`), Gerar
@@ -657,11 +669,11 @@ campos que não conhece. Lido em `src/descritor.ts`.
 {
   "nome": "processador_riscV",
   "descricao": "RV32I do TCC, Nexys A7-100T",
-  "contrato": "1.7.0",
+  "contrato": "1.8.0",
   "top": "top_core",
   "memorias": {
-    "imem": { "arquivo": "program_bytes.mem" },
-    "dmem": { "arquivo": "data.mem" }
+    "imem": { "arquivo": "program_bytes.mem", "palavras": 1024 },
+    "dmem": { "arquivo": "data.mem", "palavras": 256, "pilhaMinima": 256 }
   },
   "pastas": {
     "projetoVivado": "vivado/processador_riscV.xpr",
@@ -676,7 +688,8 @@ campos que não conhece. Lido em `src/descritor.ts`.
 | `contrato` | Versão do contrato dos scripts, `MAIOR.MENOR.CORREÇÃO` (obrigatório) | 1.0.0 |
 | `top` | Módulo top da síntese | 1.0.0 |
 | `memorias.<nome>.arquivo` | Nome da imagem de memória (`program_bytes.mem`, `data.mem`) | 1.0.0 |
-| `memorias.<nome>.palavras`, `pilhaMinima` | Tamanhos (mudança 7 do plano; ainda não existem) | — |
+| `memorias.<imem\|dmem>.palavras` | Tamanho em palavras de 32 bits (inteiro JSON ≥ 1). Fonte única: `build_sw` (passa `--defsym=__imem_bytes`/`__dmem_bytes` ao `link.ld`) e `trocar_programa.tcl` leem daqui; `run_tb` e `synth` conferem o `INSTR_MEM_DEPTH`/`DATA_MEM_DEPTH` do `core.sv` e do `tb_core.sv` | 1.8.0 |
+| `memorias.dmem.pilhaMinima` | Bytes reservados à pilha no fim da DMEM (inteiro ≥ 0; o antigo `$StackMargin` do `build_sw`) | 1.8.0 |
 | `pastas.projetoVivado`, `pastas.apps` | Caminhos padrão, relativos à raiz (as variáveis de ambiente da §1 têm prioridade) | 1.2.0 |
 
 **Regra da versão** (a mesma do `docs/CONTRATO_SCRIPTS.md` do processador, onde fica o histórico do lado
@@ -697,6 +710,23 @@ dos scripts. Sem `processador.json`, vale 1.0.0 (scripts de 09/12/2026).
 | 1.5.0 | 2026-12-10 | `synth.ps1 -Bitstream`: síntese + `.bit` num passo (implica `-SaveDcp`); linhas `Bitstream:` no resumo e `bitstream:` no fim do console | §2, §5 |
 | 1.6.0 | 2026-12-10 | `programar_placa.ps1 -Base <tag>`: grava `build/synth/<tag>/top_core.bit` | §8 |
 | 1.7.0 | 2026-12-10 | Cabo ligado e placa desligada (chave POWER em OFF): `-Detect` e gravação saem com `SEM_PLACA` e código 3, não mais 2 | §8 |
+| 1.8.0 | 2026-12-10 | Tamanho das memórias só no descritor (`memorias.*.palavras`, `pilhaMinima`); linha `memorias imem=<n> dmem=<n>` no fim do `resumo.txt`; erros `Get-Memorias`/`Assert-MemoriasRtl` (código 1) sem o descritor ou com o RTL diferente | §5, §6, §12 |
+
+**Erros da 1.8.0** (`Write-Error`, formato da §1; a extensão mostra pelo `erroPowerShell`). `build_sw`
+(menos `-List`), `trocar_programa`, `run_tb` (menos `-List`) e `synth` (menos `-ParseOnly` e `-Compare`)
+saem com **1**, antes de mexer em `build/`, quando:
+
+- falta o `processador.json`, um campo ou o valor é inválido:
+  `Get-Memorias : processador.json nao encontrado: <caminho> (...)`,
+  `Get-Memorias : processador.json sem o campo memorias.dmem.palavras: <caminho>`,
+  `Get-Memorias : processador.json com valor invalido em memorias.imem.palavras ("1024"; precisa ser inteiro >= 1): <caminho>`;
+- (só `run_tb` e `synth`) o RTL não bate com o descritor:
+  `Assert-MemoriasRtl : Tamanho das memorias no RTL diferente do processador.json (imem 1024, dmem 512 palavras): DATA_MEM_DEPTH = 256 em core.sv, DATA_MEM_DEPTH = 256 em tb_core.sv`
+  (fixture `memorias/run_tb_rtl_diferente.txt`).
+
+É a única quebra: um checkout sem `processador.json` funcionava e agora esses scripts saem com 1 (a
+extensão já avisa que falta o descritor). O `build_sw` não confere o RTL; a única pista de um descritor
+diferente do RTL é a DMEM na linha de ocupação (`pilha a partir de 0x800` em vez de `0x400`).
 
 ---
 

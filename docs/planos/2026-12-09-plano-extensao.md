@@ -400,7 +400,7 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
   - [x] casos extremos da extensão (`test/integracao/caos.ps1`): fechar ou derrubar o VS Code no meio
     de um job deixava o Vivado órfão e invisível. Corrigido com o kill síncrono no `dispose` e com o
     "Vivado órfão", que segura a fila e oferece "Refazer o resumo"
-- [ ] Mudança 7 nos scripts do processador (memórias no descritor; quando for mudar as memórias)
+- [x] Mudança 7 nos scripts do processador (memórias no descritor): commit f66c53d do processador, contrato 1.8.0. Na extensão: linha `memorias` do `resumo.txt` nas bases, "não serve para troca" (árvore, busca, barra de status) e a troca recusada antes do Vivado quando o tamanho difere do descritor; pilha mínima na seção Processador; FLUXO §5, §6, §12
 - [x] F6: `npm run package` gera o `.vsix` (com `vscode:prepublish`); README de instalação e uso
   (configurações, extensão de Verilog recomendada, ponte). A ponte é copiada na ativação para a pasta
   global da extensão (caminho fixo entre versões), e o comando "Carregar a ponte sempre que o Vivado

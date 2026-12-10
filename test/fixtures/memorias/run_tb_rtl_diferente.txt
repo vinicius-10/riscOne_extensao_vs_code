@@ -1,0 +1,7 @@
+Assert-MemoriasRtl : Tamanho das memorias no RTL diferente do processador.json (imem 1024, dmem 512 palavras): 
+DATA_MEM_DEPTH = 256 em core.sv, DATA_MEM_DEPTH = 256 em tb_core.sv
+No D:\valuc\tcc\processador_riscV\scripts\run_tb.ps1:89 caractere:1
++ Assert-MemoriasRtl (Get-Memorias)   # core.sv e tb_core.sv com o tama ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : Microsoft.PowerShell.Commands.WriteErrorException,Assert-MemoriasRtl

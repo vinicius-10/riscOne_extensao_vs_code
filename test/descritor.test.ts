@@ -3,7 +3,7 @@ import { strict as assert } from 'assert';
 import * as fs from 'fs';
 import * as path from 'path';
 import { test } from 'node:test';
-import { CONTRATO_SEM_DESCRITOR, lerDescritor, situacaoContrato, temRecurso } from '../src/descritor';
+import { CONTRATO_SEM_DESCRITOR, diferencaMemorias, lerDescritor, situacaoContrato, temRecurso } from '../src/descritor';
 import { decodificarCp850, linhas } from '../src/parse';
 
 const bytes = (nome: string) => fs.readFileSync(path.join(__dirname, '..', '..', 'test', 'fixtures', nome));
@@ -42,6 +42,21 @@ test('descritor real do processador no contrato 1.7.0', () => {
     assert.equal(descritor!.contrato, '1.7.0');
     assert.deepEqual(situacaoContrato(descritor!.contrato), { bloqueado: false });
     assert.equal(temRecurso(descritor!.contrato, '1.6.0'), true);
+});
+
+test('descritor real no contrato 1.8.0: tamanho das memórias e bases que não servem para troca', () => {
+    const { descritor } = lerDescritor(fixture('descritor/processador_1.8.json'));
+    assert.deepEqual(situacaoContrato(descritor!.contrato), { bloqueado: false });
+    assert.deepEqual(descritor!.memorias, {
+        imem: { arquivo: 'program_bytes.mem', palavras: 1024 },
+        dmem: { arquivo: 'data.mem', palavras: 256, pilhaMinima: 256 },
+    });
+    assert.equal(diferencaMemorias({ imem: 1024, dmem: 256 }, descritor), undefined);
+    assert.equal(diferencaMemorias(undefined, descritor), undefined);                      // base de antes da 1.8.0
+    assert.equal(diferencaMemorias({ imem: 2048, dmem: 256 }, undefined), undefined);      // sem descritor
+    assert.equal(diferencaMemorias({ imem: 2048, dmem: 512 }, descritor),
+        'IMEM 2048 palavras na base, 1024 no processador.json; DMEM 512 palavras na base, 256 no processador.json');
+    assert.equal(diferencaMemorias({ imem: 1024, dmem: 512 }, lerDescritor(fixture('descritor/processador_1.7.json')).descritor), undefined);
 });
 
 test('descritor mínimo, com BOM, sem memórias nem pastas', () => {

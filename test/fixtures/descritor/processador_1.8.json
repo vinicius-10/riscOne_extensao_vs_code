@@ -1,0 +1,14 @@
+{
+  "nome": "processador_riscV",
+  "descricao": "RV32I do TCC, Nexys A7-100T",
+  "contrato": "1.8.0",
+  "top": "top_core",
+  "memorias": {
+    "imem": { "arquivo": "program_bytes.mem", "palavras": 1024 },
+    "dmem": { "arquivo": "data.mem", "palavras": 256, "pilhaMinima": 256 }
+  },
+  "pastas": {
+    "projetoVivado": "vivado/processador_riscV.xpr",
+    "apps": "software/apps"
+  }
+}

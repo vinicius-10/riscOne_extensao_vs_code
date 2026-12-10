@@ -81,9 +81,9 @@ export class BarraDeStatus implements vscode.Disposable {
         this.executar.tooltip = placa
             ? `Programa → placa: compilar ${app ?? '?'}, gerar o bitstream com ${base?.nome ?? '(escolher a base)'} e gravar`
             : `Simular ${app ?? '?'} (run_tb tb_program -App ${app ?? '?'})`;
-        this.base.text = `$(layers) ${base ? `${base.nome} · ${base.timing ? `${base.timing.wns >= 0 ? '+' : ''}${base.timing.wns.toFixed(3).replace('.', ',')} ns` : '?'}` : '(sem base)'}`;
+        this.base.text = `$(${base?.naoServe ? 'warning' : 'layers'}) ${base ? `${base.nome} · ${base.timing ? `${base.timing.wns >= 0 ? '+' : ''}${base.timing.wns.toFixed(3).replace('.', ',')} ns` : '?'}` : '(sem base)'}`;
         this.base.tooltip = base
-            ? `Base selecionada: ${base.nome} (${base.fonte === 'synth' ? 'synth.ps1' : 'GUI'})\n${textoTiming(base.timing)}\nClique para trocar`
+            ? `Base selecionada: ${base.nome} (${base.fonte === 'synth' ? 'synth.ps1' : 'GUI'})\n${textoTiming(base.timing)}${base.naoServe ? `\nNão serve para troca: ${base.naoServe}` : ''}\nClique para trocar`
             : 'Nenhuma base selecionada: clique para escolher a base do bitstream';
         const p = u.placa;
         const placaTxt = {
@@ -118,7 +118,8 @@ export class BarraDeStatus implements vscode.Disposable {
             if (descritor.top) { t.appendMarkdown(`- Módulo top: \`${descritor.top}\`\n`); }
             for (const [m, d] of Object.entries(descritor.memorias ?? {})) {
                 const tam = d.palavras ? `${d.palavras} palavras (${d.palavras * 4} B)` : '';
-                t.appendMarkdown(`- ${m.toUpperCase()}: ${[tam, d.arquivo && `\`${d.arquivo}\``].filter(x => x).join(', ')}\n`);
+                const pilha = d.pilhaMinima !== undefined ? `pilha mínima ${d.pilhaMinima} B` : '';
+                t.appendMarkdown(`- ${m.toUpperCase()}: ${[tam, pilha, d.arquivo && `\`${d.arquivo}\``].filter(x => x).join(', ')}\n`);
             }
         } else {
             t.appendMarkdown(`- Contrato dos scripts: ${CONTRATO_SEM_DESCRITOR} (sem processador.json${erro ? `: ${erro}` : ''})\n`);

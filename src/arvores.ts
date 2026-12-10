@@ -64,7 +64,8 @@ export function arvoreProcessador(raiz: string, desc: () => EstadoDescritor): Ar
         if (descritor?.top) { itens.push(no('Módulo top', { description: descritor.top, iconPath: new vscode.ThemeIcon('symbol-module') })); }
         for (const [m, d] of Object.entries(descritor?.memorias ?? {})) {
             const tam = d.palavras ? `${d.palavras} palavras (${d.palavras * 4} B)` : '';
-            itens.push(no(m.toUpperCase(), { description: [tam, d.arquivo].filter(x => x).join(' · '), iconPath: new vscode.ThemeIcon('database') }));
+            const pilha = d.pilhaMinima !== undefined ? `pilha mínima ${d.pilhaMinima} B` : '';
+            itens.push(no(m.toUpperCase(), { description: [tam, pilha, d.arquivo].filter(x => x).join(' · '), iconPath: new vscode.ThemeIcon('database') }));
         }
         itens.push(no('Projeto do Vivado', { description: rel(projetoVivado(raiz)), iconPath: new vscode.ThemeIcon('file-code'), command: cmd('riscv.menuProcessador', 'Trocar') }));
         itens.push(no('Programas', { description: rel(pastaApps(raiz)), iconPath: new vscode.ThemeIcon('folder'), command: cmd('riscv.menuProcessador', 'Trocar') }));
@@ -111,12 +112,17 @@ export function arvoreBases(estado: Estado): Arvore {
         t.appendMarkdown(`- programa nas memórias: ${b.app ?? '?'}\n- checkpoint de ${dataCurta(b.data)}`);
         if (b.bit) { t.appendMarkdown(`\n- .bit pronto (com ${b.app ?? '?'}): grava direto pelo menu`); }
         if (b.atualNaGui) { t.appendMarkdown('\n- implementação ativa na GUI'); }
+        if (b.fonte === 'synth') {
+            t.appendMarkdown(b.memorias ? `\n- memórias: IMEM ${b.memorias.imem}, DMEM ${b.memorias.dmem} palavras` : '\n- tamanho das memórias desconhecido (base de antes do contrato 1.8.0)');
+        }
+        if (b.naoServe) { t.appendMarkdown(`\n\n**Não serve para troca:** ${b.naoServe}. Refaça a base com o synth.ps1.`); }
         return no(b.nome, {
             base: b,
             id: `${grupo}:${chaveBase(b)}`,
             contextValue: (estado.fixada(b) ? 'baseFixada' : 'base') + (b.bit ? '.bit' : ''),
-            description: `${textoTiming(b.timing)} · ${dataCurta(b.data)}`,
-            iconPath: new vscode.ThemeIcon(b.fonte === 'synth' ? 'package' : 'layers', b.timing && b.timing.wns < 0 ? new vscode.ThemeColor('testing.iconFailed') : undefined),
+            description: `${b.naoServe ? 'não serve para troca · ' : ''}${textoTiming(b.timing)} · ${dataCurta(b.data)}`,
+            iconPath: b.naoServe ? new vscode.ThemeIcon('warning', new vscode.ThemeColor('problemsWarningIcon.foreground'))
+                : new vscode.ThemeIcon(b.fonte === 'synth' ? 'package' : 'layers', b.timing && b.timing.wns < 0 ? new vscode.ThemeColor('testing.iconFailed') : undefined),
             tooltip: t,
             command: cmd('riscv.usarBase', 'Usar esta base', b),
         });

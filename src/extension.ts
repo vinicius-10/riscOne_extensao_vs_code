@@ -11,7 +11,7 @@ import {
     usarPastasDoDescritor,
 } from './config';
 import { alteracaoApps, Base, descobrirBases, implsSemCheckpoint, listarApps, pastaRuns } from './descoberta';
-import { CONTRATO_SEM_DESCRITOR, lerDescritor, situacaoContrato } from './descritor';
+import { CONTRATO_SEM_DESCRITOR, diferencaMemorias, lerDescritor, situacaoContrato } from './descritor';
 import { Estado } from './estado';
 import { Execucoes } from './execucoes';
 import { JobRunner } from './jobs';
@@ -84,6 +84,7 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
         estado.apps = listarApps(pastaApps(raiz));
         estado.alteracoes = alteracaoApps(pastaApps(raiz), estado.apps);
         estado.bases = descobrirBases(raiz, projetoVivado(raiz));
+        for (const b of estado.bases) { b.naoServe = diferencaMemorias(b.memorias, desc.descritor); }
         estado.implsSemCheckpoint = implsSemCheckpoint(projetoVivado(raiz), estado.bases);
         estado.avisar();
     };

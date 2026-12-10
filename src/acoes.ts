@@ -155,6 +155,11 @@ export class Acoes {
     /** build_sw e depois trocar_programa <app> -Base|-Run <base>. Devolve o .bit gerado. */
     async gerarBitstream(app: string, base?: Base): Promise<string | undefined> {
         base ??= await this.baseParaTroca();
+        if (base?.naoServe) {
+            vscode.window.showErrorMessage(`A base ${base.nome} não serve para trocar o programa: ${base.naoServe}.`,
+                { modal: true, detail: 'O trocar_programa recusaria (conferir_cobertura). Refaça a base com o synth.ps1 ou escolha outra.' });
+            return undefined;
+        }
         if (!base || !(await this.conferirBaseGui(base))) { return undefined; }
         await this.estado.usouBase(base);
         const b = base;

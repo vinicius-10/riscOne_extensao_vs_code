@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import {
     areaDoUtil, erroBuildSw, erroPowerShell, etapasTcl, etapaVivado, lerExecucao, lerHistorico, linhas, ocupacaoBuildSw, parseNum,
     RE_GCC, RE_XVLOG, resultadoPlaca, resultadoRunTb, resultadoTroca, resumoDiretivas, runDoXpr, implsDoXpr,
-    timingDoResumo, timingDoRpt,
+    memoriasDoResumo, timingDoResumo, timingDoRpt,
 } from '../src/parse';
 
 /** Compilado em out/test/: as fixtures ficam em test/fixtures/ na raiz do projeto. */
@@ -283,4 +283,12 @@ test('vivado.log: etapas da síntese, da troca e da placa', () => {
         ['synth_design', 'opt_design', 'place_design', 'route_design', 'report_methodology', 'report_power']);
     assert.deepEqual(etapas('trocar/vivado.log'), ['open_checkpoint', 'write_bitstream']);
     assert.deepEqual(etapas('placa/detect_vivado.log'), ['open_hw_manager', 'connect_hw_server']);
+});
+
+test('memórias da base no resumo.txt e erro de tamanho (contrato 1.8.0)', () => {
+    assert.deepEqual(memoriasDoResumo(fixture('memorias/resumo_1.8.txt')), { imem: 1024, dmem: 256 });
+    assert.equal(timingDoResumo(fixture('memorias/resumo_1.8.txt'))?.wns, -0.224);
+    assert.equal(memoriasDoResumo(fixture('synth/resumo.txt')), undefined);   // base de antes da 1.8.0
+    assert.equal(erroPowerShell(fixture('memorias/run_tb_rtl_diferente.txt')),
+        'Tamanho das memorias no RTL diferente do processador.json (imem 1024, dmem 512 palavras): DATA_MEM_DEPTH = 256 em core.sv, DATA_MEM_DEPTH = 256 em tb_core.sv');
 });

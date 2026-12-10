@@ -256,6 +256,12 @@ export function timingDoResumo(texto: string): Timing | undefined {
     return { periodo: parseNum(m[1]), wns: parseNum(m[2]), tns: parseNum(m[3]), fmax: parseNum(m[4]) };
 }
 
+/** Linha "memorias imem=<palavras> dmem=<palavras>" do resumo.txt (contrato 1.8.0): o tamanho com que a base foi sintetizada. */
+export function memoriasDoResumo(texto: string): { imem: number; dmem: number } | undefined {
+    const m = /^memorias imem=(\d+) dmem=(\d+)\s*$/m.exec(texto);
+    return m ? { imem: +m[1], dmem: +m[2] } : undefined;
+}
+
 /**
  * top_core_timing_summary_routed.rpt da GUI: primeira linha numérica depois de "Design Timing Summary"
  * (WNS, TNS) e o período do relógio em "Clock Summary". Fmax com a mesma conta do synth.ps1.

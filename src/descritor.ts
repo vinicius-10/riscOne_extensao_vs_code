@@ -18,7 +18,7 @@ export interface Descritor {
 }
 
 /** Versão do contrato que esta extensão entende. */
-export const CONTRATO_EXTENSAO = '1.7.0';
+export const CONTRATO_EXTENSAO = '1.8.0';
 /** Scripts de antes do descritor (09/12/2026) seguem o contrato 1.0.0. */
 export const CONTRATO_SEM_DESCRITOR = '1.0.0';
 
@@ -67,4 +67,17 @@ export function temRecurso(contrato: string, minimo: string): boolean {
     const s = versao(contrato), m = versao(minimo);
     if (!s || !m || s[0] !== m[0]) { return false; }
     return s[1] > m[1] || (s[1] === m[1] && s[2] >= m[2]);
+}
+
+/**
+ * Base sintetizada com memórias de outro tamanho que o do processador.json (contrato 1.8.0): o motivo de
+ * não servir para trocar o programa. Sem o tamanho da base (bases de antes da 1.8.0, implementações da
+ * GUI) ou sem o do descritor, nada a dizer.
+ */
+export function diferencaMemorias(base: { imem: number; dmem: number } | undefined, descritor: Descritor | undefined): string | undefined {
+    if (!base) { return undefined; }
+    const dif = (['imem', 'dmem'] as const)
+        .filter(m => typeof descritor?.memorias?.[m]?.palavras === 'number' && descritor.memorias[m].palavras !== base[m])
+        .map(m => `${m.toUpperCase()} ${base[m]} palavras na base, ${descritor!.memorias![m].palavras} no processador.json`);
+    return dif.length ? dif.join('; ') : undefined;
 }

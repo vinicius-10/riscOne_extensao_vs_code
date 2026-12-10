@@ -62,7 +62,7 @@ export function buscarBase(estado: Estado, placeHolder = 'Base para gerar o bits
                 for (const b of bs) {
                     itens.push({
                         label: `${sel && chaveBase(sel) === chaveBase(b) ? '$(star-full) ' : ''}${b.nome}`,
-                        description: `${textoTiming(b.timing)} · ${dataCurta(b.data)}`,
+                        description: `${b.naoServe ? '$(warning) não serve para troca · ' : ''}${textoTiming(b.timing)} · ${dataCurta(b.data)}`,
                         detail: `${b.estrategia ?? b.diretivas}${b.atualNaGui ? ' (ativa na GUI)' : ''} · programa ${b.app ?? '?'}`,
                         buttons: [estado.fixada(b) ? BOTAO_DESAFIXAR : BOTAO_FIXAR],
                         base: b,
