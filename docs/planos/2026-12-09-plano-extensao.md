@@ -63,10 +63,10 @@ extension.ts          ativação (qualquer .xpr ou scripts/run_tb.ps1 no workspa
 │                     build de cada app e estado da placa
 ├── jobs.ts           fila: 1 job Vivado por vez + jobs leves em paralelo; spawn powershell; cancelar = taskkill /T /F;
 │                     comando entre separadores (K); duração por script para a estimativa (X)
-├── acoes.ts          compilar, gerar bitstream, "Programa → placa", gravar .bit, -Detect, com os avisos (I)
-├── execucoes.ts      acompanha cada job: vivado.log ao vivo, etapa, "sem atividade", PID vivo; jobs do terminal
-│                     por build/execucoes/*.json (Y)
-├── placa.ts          nível rápido (USB, periódico) e completo (-Detect, sob demanda) (U)
+├── acoes.ts          compilar, gerar bitstream, "Programa → placa", gravar .bit, com os avisos (I); placa pelo
+│                     -Detect (sob demanda) e pelo USB (-Detect -Rapido, periódico no modo Placa) (U)
+├── execucoes.ts      jobs rodados fora da extensão (terminal, Claude) por build/execucoes/*.json (Y parte 2):
+│                     etapa pelo vivado.log, tempo, "sem atividade", "interrompido"; segura a fila do Vivado
 ├── parse.ts          funções puras: linha/arquivo -> objeto (regex do FLUXO); testadas com saídas reais
 ├── arvores.ts        TreeViews: Processador (recolhida), Programas (app ativo + 4 últimos, ícone do build, ocupação), Bases (em uso,
 │                     fixadas, recentes), Placa; item "Todos/Todas…" abre a busca
@@ -311,7 +311,21 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
   processador real fica para depois do lote 3 (a sessão de lá estava com o Vivado rodando e scripts
   sem commit).
   Pendente no processador, esperando o usuário: `-Detect` com a chave em OFF sai com 2 em vez de 3
-- [ ] F4
+- [ ] F4 (10/12), código pronto e commitado; falta rodar `test/integracao/rodar.ps1 -Etapas f4` (e f1–f3)
+  com o processador parado (a sessão de lá estava no lote 3):
+  - [x] T parte 2: cada job recebe `RISCV_PROJETO_VIVADO` e `RISCV_PASTA_APPS` (absolutos) da
+    configuração; sem aviso de caminho a partir do contrato 1.2.0
+  - [x] U parte 2: `-Detect -Rapido` fora da fila e da saída, a cada `riscv.intervaloPlacaUsb` s (padrão
+    15) no modo Placa com a janela em foco; estado "conectada (USB)" (vê o cabo, não o FPGA) e "não
+    encontrada" quando o cabo sai; antes de gravar, a placa fora do USB pede confirmação. Testado à mão:
+    sem a placa, código 3 em 1,6 s
+  - [x] Y parte 2: `execucoes.ts` com watcher em `build/execucoes/`; jobs de fora no indicador
+    (`run_tb · 0:03 · terminal`, etapa pelo `vivado.log`, "sem atividade"), "interrompido" quando o PID
+    morre sem `fim`, último resultado na barra; um Vivado de fora segura a fila; cancelar mata só os
+    processos abertos pelo script (o PID pode ser o terminal do usuário)
+  - [ ] integração f4: pasta de programas por variável, placa pelo USB, `run_tb` rodado fora, fila
+    esperando um `-Detect` de fora e "interrompido" ao matá-lo
+  - [ ] à mão: menu do indicador com um job de fora (ver log, cancelar com confirmação)
 - [ ] Mudanças 1 e 2 nos scripts do processador
 - [ ] F5
 - [ ] Mudança 7 nos scripts do processador (memórias no descritor; quando for mudar as memórias)
