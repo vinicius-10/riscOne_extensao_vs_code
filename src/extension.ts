@@ -10,6 +10,7 @@ import { acharRaiz, cfg, configuracaoInicial, escolherPastaApps, escolherProjeto
 import { Base, descobrirBases, listarApps, pastaRuns } from './descoberta';
 import { CONTRATO_SEM_DESCRITOR, lerDescritor, situacaoContrato } from './descritor';
 import { Estado } from './estado';
+import { Execucoes } from './execucoes';
 import { JobRunner } from './jobs';
 import { PainelComparacao } from './painel/comparacao';
 import { PainelUltimoJob } from './painel/ultimoJob';
@@ -17,7 +18,7 @@ import { BarraDeStatus, EstadoDescritor } from './statusbar';
 import { Testbenches } from './testes';
 
 /** O que o roteiro de teste de integração (test/integracao/) usa. */
-export interface Api { jobs: JobRunner; estado: Estado; acoes: Acoes; testes: Testbenches }
+export interface Api { jobs: JobRunner; estado: Estado; acoes: Acoes; testes: Testbenches; execucoes: Execucoes }
 
 export function activate(ctx: vscode.ExtensionContext): Api | undefined {
     const raiz = acharRaiz();
@@ -42,10 +43,12 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
     const estado = new Estado(ctx.workspaceState);
     const acoes = new Acoes(raiz, jobs, estado, contrato);
     const testes = new Testbenches(raiz, jobs, estado, acoes);
-    const barra = new BarraDeStatus(raiz, jobs, () => desc, estado);
+    const execucoes = new Execucoes(raiz, jobs);
+    jobs.vivadoExterno = () => execucoes.vivadoRodando();
+    const barra = new BarraDeStatus(raiz, jobs, () => desc, estado, execucoes);
     const comparacao = new PainelComparacao(raiz, estado);
     const ultimoJob = new PainelUltimoJob(raiz, jobs);
-    ctx.subscriptions.push(jobs, estado, testes, barra, comparacao, ultimoJob);
+    ctx.subscriptions.push(jobs, estado, testes, execucoes, barra, comparacao, ultimoJob);
 
     // ---- Árvores ----
     const arvores = {
@@ -129,17 +132,29 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
         else if (item?.id === 'config') { await vscode.commands.executeCommand('workbench.action.openSettings', '@ext:vinicius-10.riscv-tcc'); }
     });
     reg('riscv.cancelar', async () => {
-        const todos = [...jobs.ativos, ...jobs.fila];
-        if (!todos.length) { vscode.window.showInformationMessage('Nenhum job em andamento.'); return; }
-        const item = await vscode.window.showQuickPick(
-            todos.map(j => ({ label: `${j.nome} ${j.spec.args.join(' ')}`, description: jobs.fila.includes(j) ? 'na fila' : 'rodando', job: j })),
-            { placeHolder: 'Cancelar qual job?' });
-        if (item) { jobs.cancelar(item.job); }
+        const itens = [
+            ...[...jobs.ativos, ...jobs.fila].map(j => ({
+                label: `${j.nome} ${j.spec.args.join(' ')}`, description: jobs.fila.includes(j) ? 'na fila' : 'rodando', acao: () => jobs.cancelar(j),
+            })),
+            ...execucoes.rodando.map(r => ({
+                label: `${r.exec.script} ${r.exec.args.join(' ')}`, description: `fora da extensão, PID ${r.exec.pid}`, acao: () => execucoes.cancelar(r),
+            })),
+        ];
+        if (!itens.length) { vscode.window.showInformationMessage('Nenhum job em andamento.'); return; }
+        const item = await vscode.window.showQuickPick(itens, { placeHolder: 'Cancelar qual job?' });
+        await item?.acao();
     });
     reg('riscv.menuJob', async () => {
         const todos = [...jobs.ativos, ...jobs.fila];
-        if (!todos.length) { jobs.saida.show(); return; }
+        const term = execucoes.rodando;
+        if (!todos.length && !term.length) { jobs.saida.show(); return; }
         const itens: (vscode.QuickPickItem & { acao: () => unknown })[] = [];
+        for (const r of term) {
+            const log = r.exec.log;
+            if (log && fs.existsSync(log)) {
+                itens.push({ label: `$(file) Ver o log ao vivo de ${r.exec.script} (fora da extensão)`, description: path.relative(raiz, log), acao: () => vscode.window.showTextDocument(vscode.Uri.file(log)) });
+            }
+        }
         for (const j of jobs.ativos) {
             const log = j.spec.log && path.join(raiz, j.spec.log);
             if (log && fs.existsSync(log)) {
@@ -149,6 +164,9 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
         itens.push({ label: '$(output) Ver a saída', acao: () => jobs.saida.show() });
         for (const j of todos) {
             itens.push({ label: `$(stop-circle) Cancelar ${j.nome} ${j.spec.args.join(' ')}`, description: jobs.fila.includes(j) ? 'na fila' : '', acao: () => jobs.cancelar(j) });
+        }
+        for (const r of term) {
+            itens.push({ label: `$(stop-circle) Cancelar ${r.exec.script} ${r.exec.args.join(' ')}…`, description: `fora da extensão, PID ${r.exec.pid}`, acao: () => execucoes.cancelar(r) });
         }
         const item = await vscode.window.showQuickPick(itens, { placeHolder: 'Job em andamento' });
         await item?.acao();
@@ -230,7 +248,7 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
     configuracaoInicial(raiz, desc.descritor).then(
         () => { atualizarProcessador(); descobrir(); vigiar(); },
         e => vscode.window.showErrorMessage(`RISC-V: não consegui gravar a configuração inicial: ${(e as Error).message}`));
-    return { jobs, estado, acoes, testes };
+    return { jobs, estado, acoes, testes, execucoes };
 }
 
 export function deactivate() { /* os jobs são cancelados no dispose do JobRunner */ }

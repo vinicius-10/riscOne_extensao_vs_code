@@ -1,11 +1,13 @@
 // Itens da barra de status, da esquerda para a direita: ⚙ do processador, app ativo (A, F, G), modo (C),
-// ▷, 🔨, base selecionada, placa (U: USB e JTAG) e o indicador de atividade dos jobs (X, Y parte 1).
+// ▷, 🔨, base selecionada, placa (U: USB e JTAG) e o indicador de atividade dos jobs, da extensão e os
+// rodados fora dela pelo registro de execução (X, Y).
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { avisosDeCaminho } from './arvores';
 import { cfg, pastaApps, projetoVivado } from './config';
 import { CONTRATO_SEM_DESCRITOR, Descritor } from './descritor';
 import { Estado } from './estado';
+import { Execucoes, JobTerminal } from './execucoes';
 import { duracao, estimativaCurta, Job, JobRunner } from './jobs';
 import { textoOcupacaoLongo, textoTiming } from './textos';
 
@@ -40,6 +42,7 @@ export class BarraDeStatus implements vscode.Disposable {
         private readonly jobs: JobRunner,
         private readonly estado: () => EstadoDescritor,
         private readonly uso: Estado,
+        private readonly terminal: Execucoes,
     ) {
         this.processador.name = 'RISC-V: processador';
         this.processador.command = 'riscv.menuProcessador';
@@ -135,10 +138,23 @@ export class BarraDeStatus implements vscode.Disposable {
      */
     private atualizarAtividade() {
         const it = this.atividade;
-        const n = this.jobs.ativos.length + this.jobs.fila.length;
+        const term = this.terminal.rodando;
+        const n = this.jobs.ativos.length + this.jobs.fila.length + term.length;
+        const limite = (cfg().get<number>('limiteSemAtividade') ?? 3) * 60;
         it.backgroundColor = undefined;
         if (n === 0) {
-            const u = this.jobs.ultimo;
+            const u = this.jobs.ultimo, t = this.terminal.ultimo;
+            if (t && (!u || t.fim > u.fim)) {
+                const interrompido = t.situacao === 'interrompido';
+                it.text = `${interrompido ? '$(warning)' : t.codigo === 0 ? '$(check)' : '$(error)'} ${t.script} · terminal · ` +
+                    `${interrompido ? 'interrompido' : t.codigo === 0 ? duracao(t.segundos) : `código ${t.codigo}`}`;
+                it.tooltip = `Último job rodado fora da extensão: ${t.script}, ` +
+                    `${interrompido ? 'interrompido (o processo acabou sem fechar o registro)' : `código ${t.codigo}`}, ` +
+                    `${duracao(t.segundos)}, às ${new Date(t.fim).toLocaleTimeString('pt-BR')}${t.log ? '\nClique para abrir o vivado.log' : ''}`;
+                it.command = t.log ? { title: 'Abrir o log', command: 'vscode.open', arguments: [vscode.Uri.file(t.log)] } : undefined;
+                it.show();
+                return;
+            }
             if (!u) { it.hide(); return; }
             const icone = u.cancelado ? '$(circle-slash)' : u.codigo === 0 ? '$(check)' : '$(error)';
             const estado = u.cancelado ? 'cancelado' : u.codigo === 0 ? duracao(u.segundos) : `código ${u.codigo}`;
@@ -151,6 +167,7 @@ export class BarraDeStatus implements vscode.Disposable {
         }
         const linhasTooltip = [
             ...this.jobs.ativos.map(j => `rodando: ${this.descricao(j)}`),
+            ...term.map(r => `rodando fora da extensão: ${this.descricaoTerminal(r)} (PID ${r.exec.pid}, ${r.exec.args.join(' ')})`),
             ...this.jobs.fila.map(j => `na fila: ${j.nome} ${j.spec.args.join(' ')}`),
             '', 'Clique para ver o log, a saída ou cancelar',
         ];
@@ -158,10 +175,19 @@ export class BarraDeStatus implements vscode.Disposable {
         it.command = 'riscv.menuJob';
         if (n > 1) {
             it.text = `$(sync~spin) ${n} jobs`;
+        } else if (term.length) {
+            const r = term[0];
+            const parado = (Date.now() - r.ultimaAtividade) / 1000;
+            if (r.exec.log && parado >= limite) {
+                it.text = `$(warning) ${r.exec.script} · terminal · sem atividade há ${duracao(parado)}`;
+                it.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
+            } else {
+                it.text = `$(sync~spin) ${this.descricaoTerminal(r)}`;
+            }
         } else {
             const j = this.jobs.ativos[0] ?? this.jobs.fila[0];
             const parado = j.inicio ? (Date.now() - j.ultimaAtividade) / 1000 : 0;
-            if (parado >= (cfg().get<number>('limiteSemAtividade') ?? 3) * 60) {
+            if (parado >= limite) {
                 it.text = `$(warning) ${j.nome} · sem atividade há ${duracao(parado)}`;
                 it.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
             } else {
@@ -169,6 +195,13 @@ export class BarraDeStatus implements vscode.Disposable {
             }
         }
         it.show();
+    }
+
+    /** "synth · route_design · 4:12 / ~7 min · terminal" */
+    private descricaoTerminal(r: JobTerminal): string {
+        const est = this.jobs.estimativa(r.exec.script);
+        const tempo = duracao((Date.now() - r.exec.inicio.getTime()) / 1000) + (est ? ` / ${estimativaCurta(est)}` : '');
+        return [r.exec.script, r.etapa, tempo, 'terminal'].filter(x => x).join(' · ');
     }
 
     /** "synth · route_design · 4:12 / ~7 min" */

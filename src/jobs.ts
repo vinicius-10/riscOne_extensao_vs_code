@@ -70,6 +70,8 @@ export class JobRunner implements vscode.Disposable {
     readonly ativos: Job[] = [];
     readonly fila: Job[] = [];
     ultimo?: UltimoJob;
+    /** Um Vivado rodando fora da extensão (registro de execução, Y parte 2) também segura a fila. */
+    vivadoExterno: () => boolean = () => false;
     private readonly problemas: Record<FonteProblemas, vscode.DiagnosticCollection> = {
         gcc: vscode.languages.createDiagnosticCollection('riscv-gcc'),
         xvlog: vscode.languages.createDiagnosticCollection('riscv-xvlog'),
@@ -114,7 +116,8 @@ export class JobRunner implements vscode.Disposable {
             const job = new Job(spec, resolve);
             if (spec.vivado && this.vivadoOcupado()) {
                 this.fila.push(job);
-                this.saida.appendLine(`[fila] ${job.nome} ${spec.args.join(' ')}: espera o job do Vivado em andamento`);
+                const fora = !this.ativos.some(j => j.spec.vivado);
+                this.saida.appendLine(`[fila] ${job.nome} ${spec.args.join(' ')}: espera o job do Vivado em andamento${fora ? ' (rodado fora da extensão)' : ''}`);
                 this.mudou.fire();
             } else {
                 this.iniciar(job);
@@ -123,7 +126,7 @@ export class JobRunner implements vscode.Disposable {
     }
 
     private vivadoOcupado(): boolean {
-        return this.ativos.some(j => j.spec.vivado);
+        return this.ativos.some(j => j.spec.vivado) || this.vivadoExterno();
     }
 
     private iniciar(job: Job) {
@@ -180,7 +183,8 @@ export class JobRunner implements vscode.Disposable {
         proc.on('close', codigo => fim(codigo ?? -1));
     }
 
-    private proximoDaFila() {
+    /** Inicia o próximo da fila se o Vivado ficou livre (também chamado quando um job do terminal termina). */
+    proximoDaFila() {
         if (this.vivadoOcupado()) { return; }
         const job = this.fila.shift();
         if (job) { this.iniciar(job); }
