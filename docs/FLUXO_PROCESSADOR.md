@@ -560,7 +560,7 @@ Código 0 se gerou sem erros, 1 caso contrário. Pode virar um botão "Compilar 
 > está no [plano](planos/2026-12-09-plano-extensao.md) (ex.: testbenches na aba Testing em vez de
 > árvore, app ativo e modo na barra de status, indicador de atividade). As mudanças nos scripts que o
 > plano pede entram neste documento quando forem feitas no processador: o descritor
-> `processador.json`, a correção do `build_sw` aninhado, os caminhos configuráveis, o `-Detect -Rapido`
+> `processador.json`, a correção do `build_sw` aninhado, os caminhos configuráveis, o `-Detect -Rapido`,
 > o `build/execucoes/`, o `synth.ps1 -Bitstream` e o `programar_placa.ps1 -Base` já entraram (§1, §2, §5,
 > §8, §12, §13; contrato 1.7.0). Falta só a mudança 7 (tamanhos das memórias no descritor).
 

@@ -1,6 +1,6 @@
 # Plano da extensão do VS Code para o processador RISC-V
 
-Data: 2026-12-09 · Status: **F0 a F4 concluídas; mudanças 5, 8, 3, 4, 6, 1 e 2 feitas no processador (contrato 1.7.0); F5 em andamento** · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
+Data: 2026-12-09 · Status: **F0 a F4 concluídas; mudanças 5, 8, 3, 4, 6, 1 e 2 feitas no processador (contrato 1.7.0); F5 com o código pronto (falta o teste à mão)** · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
 
 ## Objetivo e critério de pronto
 
@@ -300,7 +300,7 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
     abre pelo indicador parado e por "Ver resultado" nas notificações de falha e acompanha o próximo job
   - Decisão: a tabela mostra a **última** execução de cada tag (o `historico.csv` guarda todas); uma tag
     sem checkpoint aparece, mas sem "Usar"
-  - [ ] conferir com mais de uma base do `synth.ps1 -SaveDcp` (hoje só uma tag tem checkpoint); vem
+  - [x] conferir com mais de uma base do `synth.ps1 -SaveDcp` (hoje só uma tag tem checkpoint); vem
     junto com a F5
 - [x] Mudanças 3, 4 e 6 nos scripts do processador (10/12, lote 2; commits `fc1ffd0`, `7e91423` e
   `d264990`): contrato **1.4.0**; variáveis `RISCV_PROJETO_VIVADO` e `RISCV_PASTA_APPS` (prioridade
@@ -332,6 +332,21 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
   a placa desligada saindo como `SEM_PLACA`, código 3. Conferido aqui: diff, saídas reais nas fixtures
   (`synth/bitstream*`, `placa/base_*`, `placa/detect_chave_off*`), FLUXO §2, §5, §8 e §12, `npm test` e a
   integração completa
-- [ ] F5
+- [ ] F5 (10/12):
+  - [x] "Nova base" (`riscv.novaBase`: + na árvore Bases, menu do programa e paleta): preset de
+    diretivas (Padrão, Explore, Explore + phys_opt, Esforço máximo), nome da tag (sugere
+    `<app>_<preset>`; avisa se a pasta já existe) e "Base e .bit" (`-Bitstream`, contrato 1.5.0) ou "Só
+    a base" (`-SaveDcp`). Compila antes, roda o `synth.ps1` na fila do Vivado, seleciona a base nova e
+    oferece "Gravar na placa" e "Comparar bases"; timing violado (código 1) ainda dá base, com aviso
+  - [x] bases do `synth.ps1` com `top_core.bit` na descoberta (watcher também em
+    `build/synth/*/top_core.bit`), no tooltip e no menu "Gravar o .bit desta base na placa"
+    (`programar_placa -Base`, contrato 1.6.0)
+  - [x] "Último job" do `synth`: timing e o `.bit` com "Gravar na placa"
+  - [x] integração f5 (só com `-Etapas f5`: síntese real): `-Tag integracao_f5 -App leds -Bitstream`
+    em 339 s, código 1 (WNS -0,224 ns, como a `teste_bitstream`), base nova com `.bit` e selecionada,
+    3 tags com checkpoint na comparação, `-Base` de uma tag sem `.bit` dando o erro do script. A pasta da
+    tag é apagada no fim; a linha dela fica no `historico.csv` (a comparação mostra sem "Usar")
+  - [x] comparação com mais de uma base do `synth.ps1` com checkpoint (pendência da F3)
+  - [ ] à mão: o formulário (preset, tag, .bit) e gravar uma base na placa com o usuário confirmando
 - [ ] Mudança 7 nos scripts do processador (memórias no descritor; quando for mudar as memórias)
 - [ ] F6
