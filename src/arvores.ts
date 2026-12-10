@@ -136,7 +136,10 @@ export function arvoreBases(estado: Estado): Arvore {
             ...grupo('Em uso', 'emUso', sel ? [sel] : []),
             ...grupo('Fixadas', 'fixadas', estado.basesFixadas),
             ...grupo('Recentes', 'recentes', estado.basesRecentes.filter(b => !sel || chaveBase(b) !== chaveBase(sel))),
-            no(`Todas as bases (${estado.bases.length})…`, { iconPath: new vscode.ThemeIcon('search'), command: cmd('riscv.escolherBase', 'Buscar') }),
+            no(`Todas as bases (${estado.bases.length})…`, {
+                description: estado.implsSemCheckpoint.length ? `+${estado.implsSemCheckpoint.length} da GUI precisam rodar` : undefined,
+                iconPath: new vscode.ThemeIcon('search'), command: cmd('riscv.escolherBase', 'Buscar'),
+            }),
         ];
     });
 }

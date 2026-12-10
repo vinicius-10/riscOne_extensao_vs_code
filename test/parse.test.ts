@@ -5,7 +5,7 @@ import * as path from 'path';
 import { test } from 'node:test';
 import {
     areaDoUtil, erroBuildSw, erroPowerShell, etapasTcl, etapaVivado, lerExecucao, lerHistorico, linhas, ocupacaoBuildSw, parseNum,
-    RE_GCC, RE_XVLOG, resultadoPlaca, resultadoRunTb, resultadoTroca, resumoDiretivas, runDoXpr,
+    RE_GCC, RE_XVLOG, resultadoPlaca, resultadoRunTb, resultadoTroca, resumoDiretivas, runDoXpr, implsDoXpr,
     timingDoResumo, timingDoRpt,
 } from '../src/parse';
 
@@ -265,6 +265,11 @@ test('GUI: estratégia e implementação ativa no .xpr', () => {
     assert.deepEqual(runDoXpr(xpr, 'impl_1'), { estrategia: 'Vivado Implementation Defaults', atual: false });
     assert.equal(runDoXpr(xpr, 'maior_esforco').estrategia, 'Performance_ExplorePostRoutePhysOpt');
     assert.deepEqual(runDoXpr(xpr, 'impl_99'), { atual: false });
+    // Todas as implementações declaradas, com ou sem checkpoint (o synth_1 fica de fora).
+    const impls = implsDoXpr(xpr);
+    assert.deepEqual(impls.map(i => i.nome), ['impl_1', 'impl_6', 'maior_esforco']);
+    assert.equal(impls[1].atual, true);
+    assert.equal(impls[0].descricao, 'Default settings for Implementation.');
 });
 
 test('vivado.log: etapas da síntese, da troca e da placa', () => {

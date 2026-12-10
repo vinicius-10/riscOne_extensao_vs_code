@@ -2,6 +2,7 @@
 import * as vscode from 'vscode';
 import { Base, chaveBase } from './descoberta';
 import { Estado } from './estado';
+import { ImplXpr } from './parse';
 import { dataCurta, textoOcupacao, textoTiming } from './textos';
 
 /** Ícone do último build nesta sessão (F): ✔ compilou, ✗ falhou, nada = não compilado. */
@@ -30,7 +31,7 @@ export async function buscarApp(estado: Estado, placeHolder = 'Programa ativo'):
     return item?.app;
 }
 
-type ItemBase = vscode.QuickPickItem & { base?: Base };
+type ItemBase = vscode.QuickPickItem & { base?: Base; impl?: ImplXpr };
 
 const BOTAO_FIXAR: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('pin'), tooltip: 'Fixar na árvore Bases' };
 const BOTAO_DESAFIXAR: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('pinned'), tooltip: 'Desafixar' };
@@ -67,6 +68,17 @@ export function buscarBase(estado: Estado, placeHolder = 'Base para gerar o bits
                     });
                 }
             }
+            if (estado.implsSemCheckpoint.length) {
+                itens.push({ label: 'Implementações da GUI sem checkpoint (precisam rodar)', kind: vscode.QuickPickItemKind.Separator });
+                for (const i of estado.implsSemCheckpoint) {
+                    itens.push({
+                        label: `$(circle-slash) ${i.nome}`,
+                        description: `precisa rodar${i.atual ? ' · ativa na GUI' : ''}`,
+                        detail: [i.estrategia, i.descricao].filter(x => x).join(' · '),
+                        impl: i,
+                    });
+                }
+            }
             qp.items = itens;
             qp.buttons = [botaoOrdem()];
         };
@@ -74,13 +86,21 @@ export function buscarBase(estado: Estado, placeHolder = 'Base para gerar o bits
         qp.matchOnDescription = true;
         qp.matchOnDetail = true;
         montar();
-        if (!estado.bases.length) {
+        if (!estado.bases.length && !estado.implsSemCheckpoint.length) {
             qp.placeholder = 'Nenhuma base: rode synth.ps1 -SaveDcp ou implemente na GUI do Vivado';
         }
         qp.onDidTriggerButton(() => { porWns = !porWns; montar(); });
         qp.onDidTriggerItemButton(async e => { if (e.item.base) { await estado.alternarFixa(e.item.base); montar(); } });
         let escolhida: Base | undefined;
-        qp.onDidAccept(() => { escolhida = qp.selectedItems[0]?.base; qp.hide(); });
+        qp.onDidAccept(() => {
+            const it = qp.selectedItems[0];
+            escolhida = it?.base;
+            qp.hide();
+            if (it?.impl) {
+                vscode.window.showInformationMessage(`${it.impl.nome} ainda não tem checkpoint roteado: rode a implementação na GUI do ` +
+                    'Vivado até o fim (a extensão não escreve no projeto). Ela vira base aqui quando terminar.');
+            }
+        });
         qp.onDidHide(() => { qp.dispose(); resolve(escolhida); });
         qp.show();
     });

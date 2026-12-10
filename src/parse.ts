@@ -310,6 +310,25 @@ export function resumoDiretivas(etapas: string[]): string {
 }
 
 /** Estratégia e estado de um run no .xpr (só leitura). State="current" = implementação ativa na GUI. */
+export interface ImplXpr {
+    nome: string;
+    estrategia?: string;
+    /** Descrição da estratégia no .xpr (em inglês, do Vivado). */
+    descricao?: string;
+    atual: boolean;
+}
+
+/** Implementações declaradas no .xpr (`<Run ... Type="Ft2:EntireDesign">`), com ou sem checkpoint, na ordem do arquivo. */
+export function implsDoXpr(xpr: string): ImplXpr[] {
+    const r: ImplXpr[] = [];
+    for (const m of xpr.matchAll(/<Run Id="([^"]+)" Type="Ft2:EntireDesign"[^>]*>/g)) {
+        const d = /\sDescription="([^"]*)"/.exec(m[0])?.[1]
+            ?.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+        r.push({ nome: m[1], ...runDoXpr(xpr, m[1]), descricao: d || undefined });
+    }
+    return r;
+}
+
 export function runDoXpr(xpr: string, nome: string): { estrategia?: string; atual: boolean } {
     const i = xpr.indexOf(`<Run Id="${nome}"`);
     if (i < 0) { return { atual: false }; }

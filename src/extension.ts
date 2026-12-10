@@ -10,7 +10,7 @@ import {
     acharRaiz, cfg, configuracaoInicial, configurarIntelliSense, escolherPastaApps, escolherProjeto, oferecerIntelliSense, pastaApps, projetoVivado,
     usarPastasDoDescritor,
 } from './config';
-import { alteracaoApps, Base, descobrirBases, listarApps, pastaRuns, subpastas } from './descoberta';
+import { alteracaoApps, Base, descobrirBases, implsSemCheckpoint, listarApps, pastaRuns } from './descoberta';
 import { CONTRATO_SEM_DESCRITOR, lerDescritor, situacaoContrato } from './descritor';
 import { Estado } from './estado';
 import { Execucoes } from './execucoes';
@@ -72,6 +72,7 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
         estado.apps = listarApps(pastaApps(raiz));
         estado.alteracoes = alteracaoApps(pastaApps(raiz), estado.apps);
         estado.bases = descobrirBases(raiz, projetoVivado(raiz));
+        estado.implsSemCheckpoint = implsSemCheckpoint(projetoVivado(raiz), estado.bases);
         estado.avisar();
     };
     let adiado: NodeJS.Timeout | undefined;
@@ -267,15 +268,15 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
         const xpr = projetoVivado(raiz);
         if (!xpr) { await avisarSemProjeto(); return; }
         const synth = estado.bases.filter(b => b.fonte === 'synth').length, gui = estado.bases.length - synth;
-        const texto = `${estado.apps.length} programas; bases: ${synth} do synth.ps1, ${gui} implementações da GUI`;
+        const falta = estado.implsSemCheckpoint.length;
+        const texto = `${estado.apps.length} programas; bases: ${synth} do synth.ps1, ${gui} implementações da GUI` +
+            (falta ? ` (mais ${falta} sem checkpoint, que precisam rodar)` : '');
         jobs.saida.appendLine(`[atualizar] ${texto}`);
-        const runs = pastaRuns(xpr);
-        const impls = subpastas(runs).filter(n => !n.startsWith('synth')).length;
-        if (gui === 0 && impls > 0) {
+        if (gui === 0 && falta) {
             // Refazer o synth_1 na GUI reseta as implementações (as pastas ficam sem checkpoint).
-            vscode.window.showWarningMessage(`Atualizado: ${texto}. Nenhuma das ${impls} implementações em ` +
-                `${path.relative(raiz, runs)} tem checkpoint roteado: estão vazias ou não terminaram (o Vivado as reseta quando o ` +
-                'synth_1 é refeito). Rode a implementação na GUI até o fim para ela aparecer aqui.');
+            vscode.window.showWarningMessage(`Atualizado: ${texto}. Nenhuma implementação da GUI tem checkpoint roteado: ` +
+                'estão vazias ou não terminaram (o Vivado as reseta quando o synth_1 é refeito). Elas aparecem em "Todas as bases" como "precisa rodar".',
+                'Ver as bases').then(b => { if (b) { vscode.commands.executeCommand('riscv.escolherBase'); } });
         } else {
             vscode.window.showInformationMessage(`Atualizado: ${texto}.`);
         }

@@ -3,7 +3,7 @@
 // O que é escolha do usuário fica no workspaceState; o resultado dos builds vale só nesta sessão.
 import * as vscode from 'vscode';
 import { Base, chaveBase } from './descoberta';
-import { Ocupacao } from './parse';
+import { ImplXpr, Ocupacao } from './parse';
 
 export type Modo = 'simulacao' | 'placa';
 
@@ -32,6 +32,8 @@ export class Estado implements vscode.Disposable {
     /** Última alteração de cada programa (pasta ou arquivo direto dela). */
     alteracoes = new Map<string, Date>();
     bases: Base[] = [];
+    /** Implementações do .xpr sem checkpoint roteado (resetadas ou nunca rodadas): "precisa rodar". */
+    implsSemCheckpoint: ImplXpr[] = [];
     /** Base que a "Nova base" está criando agora (aparece na árvore com o ícone girando). */
     criandoBase?: { tag: string; app: string };
     readonly builds = new Map<string, Build>();

@@ -376,5 +376,9 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
     que achou (programas, bases do `synth.ps1` e da GUI, também na saída) e explica quando as
     implementações estão sem checkpoint. Enquanto elas não forem refeitas, a etapa "descoberta" da
     integração f2 falha (espera alguma base da GUI)
+  - [x] implementações do `.xpr` sem checkpoint (34 hoje) aparecem em "Todas as bases" como "precisa
+    rodar", com a estratégia e a descrição do Vivado, e a contagem ao lado de "Todas as bases";
+    escolher uma explica que ela precisa ser rodada na GUI. Rodar pela extensão espera a decisão do
+    usuário (a regra de só leitura de `vivado/*.runs/` e um script novo no processador)
 - [ ] Mudança 7 nos scripts do processador (memórias no descritor; quando for mudar as memórias)
 - [ ] F6

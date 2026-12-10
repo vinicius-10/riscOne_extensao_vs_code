@@ -2,7 +2,7 @@
 // (build/synth/<tag> com checkpoint roteado) e implementações da GUI (<nome>.runs/ ao lado do .xpr).
 import * as fs from 'fs';
 import * as path from 'path';
-import { etapasTcl, resumoDiretivas, runDoXpr, Timing, timingDoResumo, timingDoRpt } from './parse';
+import { etapasTcl, ImplXpr, implsDoXpr, resumoDiretivas, runDoXpr, Timing, timingDoResumo, timingDoRpt } from './parse';
 
 export interface Base {
     /** synth = build/synth/<tag> do synth.ps1 (-Base); gui = implementação do projeto (-Run). */
@@ -28,7 +28,7 @@ export function chaveBase(b: Base): string {
     return `${b.fonte}:${b.nome}`;
 }
 
-export function subpastas(dir: string | undefined): string[] {
+function subpastas(dir: string | undefined): string[] {
     if (!dir) { return []; }
     try {
         return fs.readdirSync(dir, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name)
@@ -80,6 +80,13 @@ export function pastaRuns(xpr: string): string {
 /** Pasta dos .mem que a GUI e o -Run usam (os instalados pelo build_sw -Install). */
 export function pastaMemInstalados(xpr: string): string {
     return path.join(path.dirname(xpr), `${path.basename(xpr, '.xpr')}.srcs`, 'sources_1', 'imports', 'new');
+}
+
+/** Implementações do .xpr que não estão entre as bases (sem checkpoint roteado na pasta de runs). */
+export function implsSemCheckpoint(xpr: string | undefined, bases: Base[]): ImplXpr[] {
+    if (!xpr) { return []; }
+    const com = new Set(bases.filter(b => b.fonte === 'gui').map(b => b.nome));
+    return implsDoXpr(ler(xpr)).filter(i => !com.has(i.nome));
 }
 
 export function descobrirBases(raiz: string, xpr: string | undefined): Base[] {
