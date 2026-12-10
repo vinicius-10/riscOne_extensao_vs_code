@@ -29,7 +29,11 @@ export class Estado implements vscode.Disposable {
     private readonly ev = new vscode.EventEmitter<void>();
     readonly onMudou = this.ev.event;
     apps: string[] = [];
+    /** Última alteração de cada programa (pasta ou arquivo direto dela). */
+    alteracoes = new Map<string, Date>();
     bases: Base[] = [];
+    /** Base que a "Nova base" está criando agora (aparece na árvore com o ícone girando). */
+    criandoBase?: { tag: string; app: string };
     readonly builds = new Map<string, Build>();
     placa: { situacao: SituacaoPlaca; quando?: Date; detalhe?: string } = { situacao: 'nao-verificada' };
 
@@ -56,6 +60,13 @@ export class Estado implements vscode.Disposable {
     get appsRecentes(): string[] {
         return (this.ws.get<string[]>(K.appsRecentes) ?? [])
             .filter(a => a !== this.appAtivo && this.apps.includes(a)).slice(0, 4);
+    }
+
+    /** Até 2 programas alterados nos últimos 7 dias que não estão entre o ativo e os recentes. */
+    get appsAlterados(): string[] {
+        const mostrados = new Set([this.appAtivo, ...this.appsRecentes]);
+        return [...this.alteracoes].filter(([a, d]) => !mostrados.has(a) && Date.now() - d.getTime() < 7 * 86400e3)
+            .sort((x, y) => y[1].getTime() - x[1].getTime()).slice(0, 2).map(([a]) => a);
     }
 
     async usouApp(app: string) {

@@ -74,7 +74,7 @@ export function arvoreProcessador(raiz: string, desc: () => EstadoDescritor): Ar
 }
 
 export function arvoreProgramas(estado: Estado): Arvore {
-    const item = (app: string, ativo: boolean): No => {
+    const item = (app: string, ativo: boolean, alterado?: Date): No => {
         const b = estado.builds.get(app);
         const t = new vscode.MarkdownString(`**${app}**${ativo ? ' (ativo)' : ''}\n\n`);
         t.appendMarkdown(!b ? 'Não compilado nesta sessão' : b.ok ? (b.ocupacao ? textoOcupacaoLongo(b.ocupacao) : 'Compilou') : `Não compilou: ${b.erro ?? 'ver a saída'}`);
@@ -83,7 +83,8 @@ export function arvoreProgramas(estado: Estado): Arvore {
             app,
             id: `app:${app}`,
             contextValue: 'app',
-            description: [ativo ? 'ativo' : '', b?.ocupacao ? textoOcupacao(b.ocupacao) : b && !b.ok ? 'não compilou' : ''].filter(x => x).join(' · '),
+            description: [ativo ? 'ativo' : '', b?.ocupacao ? textoOcupacao(b.ocupacao) : b && !b.ok ? 'não compilou' : '',
+                alterado ? `alterado ${dataCurta(alterado)}` : ''].filter(x => x).join(' · '),
             iconPath: !b ? new vscode.ThemeIcon(ativo ? 'star-full' : 'circle-outline')
                 : b.ok ? new vscode.ThemeIcon('pass-filled', new vscode.ThemeColor('testing.iconPassed'))
                     : new vscode.ThemeIcon('error', new vscode.ThemeColor('testing.iconFailed')),
@@ -97,6 +98,7 @@ export function arvoreProgramas(estado: Estado): Arvore {
         return [
             item(ativo, true),
             ...estado.appsRecentes.map(a => item(a, false)),
+            ...estado.appsAlterados.map(a => item(a, false, estado.alteracoes.get(a))),
             no(`Todos os programas (${estado.apps.length})…`, { iconPath: new vscode.ThemeIcon('search'), command: cmd('riscv.escolherApp', 'Buscar') }),
         ];
     });
@@ -123,7 +125,14 @@ export function arvoreBases(estado: Estado): Arvore {
         const sel = estado.baseSelecionada;
         const grupo = (nome: string, id: string, bases: Base[]): No[] => bases.length
             ? [no(nome, { id, filhos: bases.map(b => item(b, id)) })] : [];
+        const criando = estado.criandoBase;
         return [
+            ...(criando ? [no(`Criando ${criando.tag}…`, {
+                description: `${criando.app} · síntese e implementação`,
+                iconPath: new vscode.ThemeIcon('sync~spin'),
+                tooltip: 'synth.ps1 rodando: a base aparece em "Em uso" quando terminar. Clique para ver o job.',
+                command: cmd('riscv.menuJob', 'Ver o job'),
+            })] : []),
             ...grupo('Em uso', 'emUso', sel ? [sel] : []),
             ...grupo('Fixadas', 'fixadas', estado.basesFixadas),
             ...grupo('Recentes', 'recentes', estado.basesRecentes.filter(b => !sel || chaveBase(b) !== chaveBase(sel))),
@@ -151,6 +160,24 @@ export function arvorePlaca(raiz: string, estado: Estado): Arvore {
             tooltip: 'Clique para procurar a placa pelo JTAG (programar_placa -Detect, abre o Vivado: 15–40 s)',
             command: cmd('riscv.detectarPlaca', 'Detectar'),
         })];
+        // Os caminhos para a placa: o programa ativo na base selecionada (troca + gravação) e o .bit da base.
+        const app = estado.appAtivo, sel = estado.baseSelecionada;
+        if (app) {
+            itens.push(no(`Gravar ${app} na placa`, {
+                description: sel ? `base ${sel.nome}` : 'escolher a base',
+                iconPath: new vscode.ThemeIcon('rocket'),
+                tooltip: `Compila ${app}, troca o programa na base ${sel?.nome ?? '(escolhida na hora)'} e grava (trocar_programa + programar_placa)`,
+                command: cmd('riscv.gravarPrograma', 'Gravar', app),
+            }));
+        }
+        if (sel?.bit) {
+            itens.push(no(`Gravar o .bit da base ${sel.nome}`, {
+                description: `programa ${sel.app ?? '?'}`,
+                iconPath: new vscode.ThemeIcon('zap'),
+                tooltip: `${path.relative(raiz, sel.bit)} (synth.ps1 -Bitstream), sem trocar o programa`,
+                command: cmd('riscv.gravarBase', 'Gravar', sel),
+            }));
+        }
         const u = ultimoBit(raiz);
         if (u) {
             itens.push(no(`Gravar o último .bit (${u.app})`, {

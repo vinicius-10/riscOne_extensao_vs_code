@@ -347,6 +347,29 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
     3 tags com checkpoint na comparação, `-Base` de uma tag sem `.bit` dando o erro do script. A pasta da
     tag é apagada no fim; a linha dela fica no `historico.csv` (a comparação mostra sem "Usar")
   - [x] comparação com mais de uma base do `synth.ps1` com checkpoint (pendência da F3)
-  - [ ] à mão: o formulário (preset, tag, .bit) e gravar uma base na placa com o usuário confirmando
+  - [x] à mão (usuário, 10/12): Nova base `asm_exemplo_explore_physopt` com `.bit` (5:34, código 1),
+    gravação pela ação ▷ (calculadora, selftest), job de fora no indicador (ver log, cancelar). Relato e
+    o que mudou:
+    - a Nova base ficou parada na fila "esperando um job do Vivado rodado fora da extensão" que não
+      existia: registro sem `fim` com o PID reusado pelo Windows. Agora o PID é conferido pelo horário
+      de criação (CIM) e, sem processos filhos por 20 s (Ctrl+C num terminal aberto), vira
+      "interrompido"; esperar um Vivado de fora avisa com "Ver o job"
+    - "timing desconhecido" na mensagem final: o `resumo.txt` recém-escrito não foi lido (antivírus?);
+      o timing cai para a saída do `synth`
+    - perdido durante a criação: a base aparece em Bases como "Criando <tag>…" (ícone girando) e as
+      ações com vários jobs (Nova base, Programa → placa, gerar bitstream, gravar) mostram uma
+      notificação de progresso com o passo, a etapa do Vivado e o tempo, com cancelar
+    - fluxo da placa confuso: a árvore Placa ganhou "Gravar <app ativo> na placa" (base selecionada) e
+      "Gravar o .bit da base <selecionada>"
+    - programa novo só achado em "Todos os programas": a árvore Programas mostra também até 2
+      programas alterados nos últimos 7 dias (watcher nos arquivos de cada programa)
+    - erros falsos do IntelliSense (stdint.h, uint32_t): a extensão C/C++ usava o compilador do PC;
+      `riscv.configurarIntelliSense` (oferecido ao abrir um .c dos programas e no ⚙) põe o gcc RISC-V e
+      as opções do `build_sw` no `.vscode/settings.json` do processador
+    - sem as implementações da GUI: o projeto do Vivado não estava configurado. Agora vale o `pastas`
+      do `processador.json` enquanto a configuração está vazia, e a busca de bases e o atualizar avisam
+      sem projeto
+    - um job de fora não troca a base selecionada (de propósito: a seleção é do usuário)
+  - [ ] à mão de novo: os pontos acima
 - [ ] Mudança 7 nos scripts do processador (memórias no descritor; quando for mudar as memórias)
 - [ ] F6

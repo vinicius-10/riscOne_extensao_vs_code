@@ -115,6 +115,11 @@
         "icon": "$(graph)"
       },
       {
+        "command": "riscv.configurarIntelliSense",
+        "title": "Configurar o IntelliSense do C/C++ para o gcc RISC-V",
+        "category": "RISC-V"
+      },
+      {
         "command": "riscv.novaBase",
         "title": "Nova base (síntese e implementação)…",
         "category": "RISC-V",
@@ -356,6 +361,10 @@
         },
         {
           "command": "riscv.novaBase",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.configurarIntelliSense",
           "when": "riscv.ativo"
         },
         {

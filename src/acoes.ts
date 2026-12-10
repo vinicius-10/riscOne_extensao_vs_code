@@ -12,7 +12,7 @@ import { Base, descobrirBases, maisRecente, memDe, pastaMemInstalados } from './
 import { Estado } from './estado';
 import { ambiente, projetoVivado } from './config';
 import { temRecurso } from './descritor';
-import { estimativaCurta, JobResult, JobRunner } from './jobs';
+import { duracao, JobResult, JobRunner } from './jobs';
 import { decodificarCp850, erroBuildSw, erroPowerShell, linhas, Ocupacao, ocupacaoBuildSw, ResultadoPlaca, resultadoPlaca, resultadoTroca, timingDoResumo } from './parse';
 import { dataCurta, textoOcupacao, textoTiming } from './textos';
 
@@ -26,6 +26,8 @@ const PRESETS = [
 
 export class Acoes {
     private usbRodando = false;
+    /** Atualiza a notificação de progresso da ação em andamento (comProgresso). */
+    private passoAtual?: (texto: string) => void;
 
     constructor(
         private readonly raiz: string,
@@ -34,6 +36,30 @@ export class Acoes {
         /** Versão do contrato dos scripts (processador.json). */
         private readonly contrato: () => string,
     ) { }
+
+    /**
+     * Notificação de progresso das ações com vários jobs (Nova base, Programa → placa, gravar): o passo
+     * atual, a etapa e o tempo do job em andamento ou "na fila" quando ele espera o Vivado; cancelar
+     * cancela os jobs da ação. Dentro de outra ação, só segue a notificação que já está aberta.
+     */
+    private comProgresso<T>(titulo: string, fn: () => Promise<T>): Promise<T> {
+        if (this.passoAtual) { return fn(); }
+        return Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: titulo, cancellable: true }, async (prog, token) => {
+            const inicio = Date.now();
+            let passo = '';
+            const doFluxo = () => this.jobs.ativos.filter(j => (j.inicio ?? 0) >= inicio);
+            const mostrar = () => {
+                const j = doFluxo().at(-1);
+                const detalhe = j ? [j.etapa, duracao((Date.now() - j.inicio!) / 1000)].filter(x => x).join(' · ')
+                    : this.jobs.fila.length ? 'na fila, esperando o Vivado' : '';
+                prog.report({ message: [passo, detalhe].filter(x => x).join(' · ') });
+            };
+            const timer = setInterval(mostrar, 1000);
+            token.onCancellationRequested(() => { for (const j of [...this.jobs.fila, ...doFluxo()]) { this.jobs.cancelar(j); } });
+            this.passoAtual = t => { passo = t; mostrar(); };
+            try { return await fn(); } finally { clearInterval(timer); this.passoAtual = undefined; }
+        }));
+    }
 
     /**
      * Notificação de falha com o motivo e o botão para a saída (nada quando o job nem começou). Não espera
@@ -123,7 +149,16 @@ export class Acoes {
         base ??= await this.baseParaTroca();
         if (!base || !(await this.conferirBaseGui(base))) { return undefined; }
         await this.estado.usouBase(base);
-        if (!(await this.compilar(app))) { return undefined; }
+        const b = base;
+        return this.comProgresso(`Bitstream de ${app}`, async () => {
+            this.passoAtual?.(`compilando ${app}`);
+            if (!(await this.compilar(app))) { return undefined; }
+            this.passoAtual?.(`trocando o programa na base ${b.nome}`);
+            return this.trocar(app, b);
+        });
+    }
+
+    private async trocar(app: string, base: Base): Promise<string | undefined> {
         const r = await this.jobs.run({
             script: 'scripts/trocar_programa.ps1', args: [app, base.fonte === 'synth' ? '-Base' : '-Run', base.nome],
             vivado: true, ferramentas: ['vivado', 'gcc'], log: `build/programa/${app}/vivado.log`,
@@ -140,8 +175,10 @@ export class Acoes {
 
     /** Ação composta "Programa → placa": compila, troca o programa na base selecionada e grava. */
     async gravarPrograma(app: string) {
-        const bit = await this.gerarBitstream(app);
-        if (bit) { await this.gravar(['-Bit', bit], `Gravar ${app}`); }
+        await this.comProgresso(`${app} → placa`, async () => {
+            const bit = await this.gerarBitstream(app);
+            if (bit) { await this.gravar(['-Bit', bit], `Gravar ${app}`); }
+        });
     }
 
     /**
@@ -190,8 +227,6 @@ export class Acoes {
             if (!q) { return; }
             bitstream = q.bit;
         }
-        const est = this.jobs.estimativa('synth');
-        vscode.window.setStatusBarMessage(`$(sync~spin) Nova base ${tag}: síntese e implementação (${est ? estimativaCurta(est) : 'alguns minutos'})`, 5000);
         const base = await this.criarBase(app, tag, preset.p.args, bitstream);
         if (!base) { return; }
         const botoes = [...(base.bit ? ['Gravar na placa'] : []), 'Comparar bases'];
@@ -210,7 +245,20 @@ export class Acoes {
      * checkpoint novo.
      */
     async criarBase(app: string, tag: string, diretivas: string[], bitstream: boolean): Promise<Base | undefined> {
+        this.estado.criandoBase = { tag, app };
+        this.estado.avisar();
+        try {
+            return await this.comProgresso(`Nova base ${tag}`, () => this.sintetizar(app, tag, diretivas, bitstream));
+        } finally {
+            this.estado.criandoBase = undefined;
+            this.estado.avisar();
+        }
+    }
+
+    private async sintetizar(app: string, tag: string, diretivas: string[], bitstream: boolean): Promise<Base | undefined> {
+        this.passoAtual?.(`compilando ${app}`);
         if (!(await this.compilar(app))) { return undefined; }
+        this.passoAtual?.(bitstream ? 'síntese, implementação e .bit' : 'síntese e implementação');
         const inicio = Date.now();
         const r = await this.jobs.run({
             script: 'scripts/synth.ps1', args: ['-Tag', tag, '-App', app, bitstream ? '-Bitstream' : '-SaveDcp', ...diretivas],
@@ -248,8 +296,11 @@ export class Acoes {
             }, 'Gravar mesmo assim');
             if (r !== 'Gravar mesmo assim') { return; }
         }
-        const r = await this.jobs.run({
-            script: 'scripts/programar_placa.ps1', args, vivado: true, ferramentas: ['vivado'], log: 'build/placa/vivado.log',
+        const r = await this.comProgresso(titulo, () => {
+            this.passoAtual?.('gravando na placa');
+            return this.jobs.run({
+                script: 'scripts/programar_placa.ps1', args, vivado: true, ferramentas: ['vivado'], log: 'build/placa/vivado.log',
+            });
         });
         const p = resultadoPlaca(r.linhas.join('\n'));
         if (r.codigo === 0) {

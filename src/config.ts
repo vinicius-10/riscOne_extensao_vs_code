@@ -120,6 +120,44 @@ export async function escolherPastaApps(raiz: string, sugestao?: string): Promis
     return true;
 }
 
+// ---- IntelliSense do C/C++ ----
+
+/**
+ * Configura a extensão C/C++ (IntelliSense) do workspace para o gcc RISC-V, com as opções do build_sw
+ * (FLUXO §3): sem isso ela usa o compilador do PC e marca stdint.h, uint32_t etc. como erro. Fica no
+ * .vscode/settings.json do processador.
+ */
+export async function configurarIntelliSense(raiz: string): Promise<boolean> {
+    const gcc = path.join(cfg().get<string>('gccBin') ?? '', 'riscv-none-elf-gcc.exe');
+    if (!fs.existsSync(gcc)) {
+        vscode.window.showWarningMessage(`Não achei o gcc RISC-V em "${gcc}". Confira a configuração riscv.gccBin.`);
+        return false;
+    }
+    const apps = pastaApps(raiz);
+    const comum = apps && path.join(path.dirname(apps), 'common');
+    const c = vscode.workspace.getConfiguration('C_Cpp.default');
+    const alvo = vscode.ConfigurationTarget.Workspace;
+    await c.update('compilerPath', gcc, alvo);
+    await c.update('compilerArgs', ['-march=rv32i', '-mabi=ilp32', '-ffreestanding'], alvo);
+    await c.update('includePath', ['${workspaceFolder}/**', ...(comum && fs.existsSync(comum) ? [relativo(raiz, comum)] : [])], alvo);
+    await c.update('cStandard', 'gnu11', alvo);
+    vscode.window.showInformationMessage('IntelliSense do C/C++ configurado para o gcc RISC-V (no .vscode/settings.json do processador).');
+    return true;
+}
+
+/** Ao abrir um .c/.h dos programas pela primeira vez, oferece configurar o IntelliSense (uma vez por workspace). */
+export async function oferecerIntelliSense(raiz: string, doc: vscode.TextDocument, ws: vscode.Memento) {
+    const apps = pastaApps(raiz);
+    if (!apps || !['c', 'cpp'].includes(doc.languageId) || !doc.uri.fsPath.toLowerCase().startsWith(apps.toLowerCase())) { return; }
+    if (!vscode.extensions.getExtension('ms-vscode.cpptools') || ws.get('riscv.intelliSenseOferecido')) { return; }
+    if (vscode.workspace.getConfiguration('C_Cpp.default').get<string>('compilerPath')) { return; }
+    await ws.update('riscv.intelliSenseOferecido', true);
+    const b = await vscode.window.showInformationMessage(
+        'Configurar o IntelliSense do C/C++ para o gcc RISC-V? Sem isso ele usa o compilador do PC e marca stdint.h, ' +
+        'uint32_t etc. como erro (o build_sw compila normalmente).', 'Configurar', 'Agora não');
+    if (b === 'Configurar') { await configurarIntelliSense(raiz); }
+}
+
 // ---- Ferramentas (H) e ambiente dos scripts ----
 
 export type Ferramenta = 'gcc' | 'xsim' | 'vivado';

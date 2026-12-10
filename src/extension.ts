@@ -6,8 +6,11 @@ import * as vscode from 'vscode';
 import { Acoes } from './acoes';
 import { arvoreBases, arvorePlaca, arvoreProcessador, arvoreProgramas, No } from './arvores';
 import { buscarApp, buscarBase } from './busca';
-import { acharRaiz, cfg, configuracaoInicial, escolherPastaApps, escolherProjeto, pastaApps, projetoVivado } from './config';
-import { Base, descobrirBases, listarApps, pastaRuns } from './descoberta';
+import {
+    acharRaiz, cfg, configuracaoInicial, configurarIntelliSense, escolherPastaApps, escolherProjeto, oferecerIntelliSense, pastaApps, projetoVivado,
+    usarPastasDoDescritor,
+} from './config';
+import { alteracaoApps, Base, descobrirBases, listarApps, pastaRuns } from './descoberta';
 import { CONTRATO_SEM_DESCRITOR, lerDescritor, situacaoContrato } from './descritor';
 import { Estado } from './estado';
 import { Execucoes } from './execucoes';
@@ -37,6 +40,7 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
         return { descritor, bloqueio: situacaoContrato(descritor!.contrato).motivo };
     };
     desc = lerEstadoDescritor();
+    usarPastasDoDescritor(desc.descritor);
     const contrato = () => desc.descritor?.contrato ?? CONTRATO_SEM_DESCRITOR;
 
     const jobs = new JobRunner(raiz, ctx.workspaceState, () => desc.bloqueio);
@@ -66,6 +70,7 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
     // ---- Descoberta e watchers (só atualizam a tela; nada roda sozinho) ----
     const descobrir = () => {
         estado.apps = listarApps(pastaApps(raiz));
+        estado.alteracoes = alteracaoApps(pastaApps(raiz), estado.apps);
         estado.bases = descobrirBases(raiz, projetoVivado(raiz));
         estado.avisar();
     };
@@ -79,7 +84,7 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
             new vscode.RelativePattern(raiz, 'build/{programa,synth}/*/top_core.bit'),
         ];
         const apps = pastaApps(raiz);
-        if (apps) { padroes.push(new vscode.RelativePattern(apps, '*')); }
+        if (apps) { padroes.push(new vscode.RelativePattern(apps, '{*,*/*}')); }
         const xpr = projetoVivado(raiz);
         if (xpr) { padroes.push(new vscode.RelativePattern(pastaRuns(xpr), '*/*.dcp')); }
         vigias = padroes.map(p => {
@@ -89,7 +94,7 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
         });
     };
     const watcherDescritor = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(raiz, 'processador.json'));
-    const recarregarDescritor = () => { desc = lerEstadoDescritor(); atualizarProcessador(); };
+    const recarregarDescritor = () => { desc = lerEstadoDescritor(); usarPastasDoDescritor(desc.descritor); atualizarProcessador(); descobrir(); vigiar(); };
     watcherDescritor.onDidCreate(recarregarDescritor); watcherDescritor.onDidChange(recarregarDescritor); watcherDescritor.onDidDelete(recarregarDescritor);
     ctx.subscriptions.push(watcherDescritor, { dispose: () => { clearTimeout(adiado); vigias.forEach(v => v.dispose()); } },
         vscode.workspace.onDidChangeConfiguration(e => {
@@ -124,11 +129,13 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
             { label: '$(file-code) Trocar projeto do Vivado…', id: 'projeto' },
             { label: '$(folder) Trocar pasta dos programas…', id: 'apps' },
             { label: '$(json) Abrir descritor (processador.json)', id: 'descritor' },
+            { label: '$(symbol-misc) Configurar o IntelliSense do C/C++ para o gcc RISC-V', id: 'intellisense' },
             { label: '$(gear) Abrir configurações da extensão', id: 'config' },
         ], { placeHolder: 'Processador' });
         if (item?.id === 'projeto') { await escolherProjeto(raiz); }
         else if (item?.id === 'apps') { await escolherPastaApps(raiz); }
         else if (item?.id === 'descritor') { await vscode.commands.executeCommand('riscv.abrirDescritor'); }
+        else if (item?.id === 'intellisense') { await configurarIntelliSense(raiz); }
         else if (item?.id === 'config') { await vscode.commands.executeCommand('workbench.action.openSettings', '@ext:vinicius-10.riscv-tcc'); }
     });
     reg('riscv.cancelar', async () => {
@@ -203,7 +210,15 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
     reg('riscv.instalarMem', comApp(app => acoes.instalar(app)));
 
     // Bases
+    /** Sem projeto do Vivado, as implementações da GUI (impl_N) não entram nas bases: avisa e oferece escolher. */
+    const avisarSemProjeto = async () => {
+        if (projetoVivado(raiz)) { return; }
+        const b = await vscode.window.showWarningMessage(
+            'Projeto do Vivado não configurado: as implementações da GUI (impl_N) não aparecem nas bases.', 'Escolher projeto…');
+        if (b) { await escolherProjeto(raiz); }
+    };
     reg('riscv.escolherBase', async () => {
+        avisarSemProjeto();
         const b = await buscarBase(estado);
         if (b) { await estado.selecionarBase(b); }
     });
@@ -243,7 +258,10 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
         }
         if (bit) { await acoes.gravarBit(bit); }
     });
-    reg('riscv.atualizar', async () => { descobrir(); await testes.descobrir(); });
+    reg('riscv.configurarIntelliSense', () => configurarIntelliSense(raiz));
+    ctx.subscriptions.push(vscode.window.onDidChangeActiveTextEditor(e => { if (e) { oferecerIntelliSense(raiz, e.document, ctx.workspaceState); } }));
+    if (vscode.window.activeTextEditor) { oferecerIntelliSense(raiz, vscode.window.activeTextEditor.document, ctx.workspaceState); }
+    reg('riscv.atualizar', async () => { descobrir(); avisarSemProjeto(); await testes.descobrir(); });
 
     descobrir();
     vigiar();

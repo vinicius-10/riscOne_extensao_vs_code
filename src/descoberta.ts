@@ -56,6 +56,22 @@ export function listarApps(pastaApps: string | undefined): string[] {
     return subpastas(pastaApps);
 }
 
+/** Última alteração de cada programa: a pasta ou um arquivo direto dela (main.c, Makefile...). */
+export function alteracaoApps(pastaApps: string | undefined, apps: string[]): Map<string, Date> {
+    const m = new Map<string, Date>();
+    for (const app of apps) {
+        const pasta = path.join(pastaApps!, app);
+        try {
+            let t = fs.statSync(pasta).mtimeMs;
+            for (const f of fs.readdirSync(pasta)) {
+                try { t = Math.max(t, fs.statSync(path.join(pasta, f)).mtimeMs); } catch { /* sumiu */ }
+            }
+            m.set(app, new Date(t));
+        } catch { /* sumiu */ }
+    }
+    return m;
+}
+
 /** Pasta das implementações da GUI: <pasta do .xpr>/<nome>.runs. */
 export function pastaRuns(xpr: string): string {
     return path.join(path.dirname(xpr), `${path.basename(xpr, '.xpr')}.runs`);
