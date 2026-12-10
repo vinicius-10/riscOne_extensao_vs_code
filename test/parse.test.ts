@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { test } from 'node:test';
 import {
-    erroBuildSw, erroPowerShell, etapasTcl, etapaVivado, lerHistorico, linhas, ocupacaoBuildSw, parseNum,
+    areaDoUtil, erroBuildSw, erroPowerShell, etapasTcl, etapaVivado, lerHistorico, linhas, ocupacaoBuildSw, parseNum,
     RE_GCC, RE_XVLOG, resultadoPlaca, resultadoRunTb, resultadoTroca, resumoDiretivas, runDoXpr,
     timingDoResumo, timingDoRpt,
 } from '../src/parse';
@@ -149,6 +149,11 @@ test('GUI: timing do relatório roteado', () => {
     assert.equal(t.wns, 0.047);
     assert.equal(t.tns, 0);
     assert.equal(Math.round(t.fmax * 10) / 10, 100.5);
+});
+
+test('GUI: área do relatório de utilização', () => {
+    assert.deepEqual(areaDoUtil(fixture('impl/top_core_utilization_placed.rpt')), { luts: 1874, ffs: 99, bram: 0, dsp: 0 });
+    assert.deepEqual(areaDoUtil(''), { luts: undefined, ffs: undefined, bram: undefined, dsp: undefined });
 });
 
 test('GUI: estratégia e implementação ativa no .xpr', () => {

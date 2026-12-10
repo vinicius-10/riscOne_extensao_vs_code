@@ -239,6 +239,22 @@ export function timingDoRpt(texto: string): Timing | undefined {
     return { periodo, wns, tns, fmax: 1000 / (periodo - wns) };
 }
 
+export interface Area {
+    luts?: number;
+    ffs?: number;
+    bram?: number;
+    dsp?: number;
+}
+
+/** Área de uma impl_N: top_core_utilization_placed.rpt (primeira linha de cada recurso na tabela). */
+export function areaDoUtil(texto: string): Area {
+    const v = (nome: string) => {
+        const m = new RegExp(`^\\|\\s*${nome}\\s*\\|\\s*([\\d.]+)\\s*\\|`, 'm').exec(texto);
+        return m ? parseNum(m[1]) : undefined;
+    };
+    return { luts: v('Slice LUTs'), ffs: v('Slice Registers'), bram: v('Block RAM Tile'), dsp: v('DSPs') };
+}
+
 /** Comandos das etapas no Tcl (run.tcl do synth.ps1 ou top_core.tcl da GUI), sem os argumentos de arquivo. */
 export function etapasTcl(texto: string): string[] {
     return linhas(texto)
