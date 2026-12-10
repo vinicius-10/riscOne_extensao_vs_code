@@ -118,7 +118,8 @@ extension.ts          ativação (qualquer .xpr ou scripts/run_tb.ps1 no workspa
 
 Feitas **no repositório do processador** (com o `CLAUDE.md` e o `fazer-commit` de lá), antes da fase que
 as usa, e documentadas no FLUXO. Cada uma sobe a versão do contrato (campo `contrato` do descritor,
-mudança 5) pela regra do SemVer.
+mudança 5) pela regra do SemVer. O pedido para a sessão de lá, em três lotes (5 e 8; 3, 4 e 6; 1 e 2) e
+com o relatório que esta sessão confere, está em [`2026-12-10-prompt-processador.md`](2026-12-10-prompt-processador.md).
 
 1. `synth.ps1 -Bitstream`: depois do route, `write_bitstream` → `build/synth/<tag>/top_core.bit` (síntese +
    `.bit` num passo). Implica `-SaveDcp` (decidido em 09/12).
