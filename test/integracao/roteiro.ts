@@ -1,13 +1,16 @@
 // Roteiro de integração, rodado dentro do VS Code (Extension Development Host) pelo
 // --extensionTestsPath, com a pasta do processador aberta. Roda scripts de verdade (segundos a ~2 min;
 // nenhuma síntese; nada é gravado na placa) e confere o executor de jobs (F1) e o estado do uso diário
-// (F2) e os painéis (F3). Relatório em $RISCV_RELATORIO; RISCV_ETAPAS=f1, f2 ou f3 roda só uma parte.
+// (F2), os painéis (F3) e a integração com os scripts novos (F4). Relatório em $RISCV_RELATORIO;
+// RISCV_ETAPAS=f1, f2, f3 ou f4 roda só uma parte.
 // Uso: test/integracao/rodar.ps1 [-Etapas f2]
 import { strict as assert } from 'assert';
 import * as cp from 'child_process';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { avisosDeCaminho } from '../../src/arvores';
 import { lerDescritor, temRecurso } from '../../src/descritor';
 import type { Api } from '../../src/extension';
 import type { JobSpec } from '../../src/jobs';
@@ -71,6 +74,7 @@ export async function run(): Promise<void> {
         if (parte('f1')) { await f1(); }
         if (parte('f2')) { await f2(); }
         if (parte('f3')) { await f3(); }
+        if (parte('f4')) { await f4(); }
     } finally {
         if (process.env.RISCV_RELATORIO) { fs.writeFileSync(process.env.RISCV_RELATORIO, relatorio.join('\n') + '\n'); }
     }
@@ -269,6 +273,83 @@ export async function run(): Promise<void> {
             assert.ok(abas().includes('Último job'), `abas: ${abas().join(', ')}`);
             assert.equal(jobs.ultimo?.nome, 'build_sw');
             assert.ok(jobs.ultimo?.linhas.length, 'linhas do último job guardadas');
+        });
+    }
+
+    async function f4() {
+        const { jobs, estado, acoes, execucoes } = api!;
+        const raiz = vscode.workspace.workspaceFolders![0].uri.fsPath;
+        const contrato = lerDescritor(fs.readFileSync(path.join(raiz, 'processador.json'), 'utf8')).descritor!.contrato;
+        assert.ok(temRecurso(contrato, '1.4.0'), `a F4 precisa do contrato 1.4.0 (processador em ${contrato})`);
+        /** Espera a condição (de 200 em 200 ms) ou falha com a mensagem. */
+        const ate = async (cond: () => boolean, ms: number, msg: string) => {
+            const t0 = Date.now();
+            while (!cond()) {
+                if (Date.now() - t0 > ms) { throw new Error(msg); }
+                await esperar(200);
+            }
+        };
+        const powershell = (args: string[]) => cp.spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ...args],
+            { cwd: raiz, windowsHide: true, stdio: 'ignore' });
+
+        await etapa('caminhos: os scripts usam a pasta dos programas configurada (RISCV_PASTA_APPS)', async () => {
+            const copia = path.join(os.tmpdir(), 'riscv-apps-f4');
+            fs.rmSync(copia, { recursive: true, force: true });
+            fs.cpSync(path.join(raiz, 'software', 'apps', 'leds'), path.join(copia, 'so_na_copia_f4'), { recursive: true });
+            const c = vscode.workspace.getConfiguration('riscv');
+            const antes = c.inspect<string>('pastaApps')?.globalValue;
+            try {
+                await c.update('pastaApps', copia, vscode.ConfigurationTarget.Global);
+                assert.deepEqual(avisosDeCaminho(raiz, contrato), []);
+                const lista = await jobs.run({ script: 'software/build_sw.ps1', args: ['-List'], vivado: false, ferramentas: ['gcc'] });
+                assert.deepEqual(lista.linhas.map(l => l.trim()).filter(l => l), ['so_na_copia_f4']);
+                const r = await jobs.run({ script: 'software/build_sw.ps1', args: ['so_na_copia_f4'], vivado: false, ferramentas: ['gcc'] });
+                assert.equal(r.codigo, 0);
+                await ate(() => estado.apps.includes('so_na_copia_f4'), 3000, 'a lista de programas não acompanhou a configuração');
+            } finally {
+                await c.update('pastaApps', antes, vscode.ConfigurationTarget.Global);
+                fs.rmSync(copia, { recursive: true, force: true });
+                fs.rmSync(path.join(raiz, 'software', 'build', 'so_na_copia_f4'), { recursive: true, force: true });
+            }
+        });
+
+        await etapa('placa pelo USB: -Detect -Rapido fora da fila, em poucos segundos', async () => {
+            const ultimo = jobs.ultimo;
+            const t0 = Date.now();
+            const u = await acoes.placaNoUsb();
+            const seg = (Date.now() - t0) / 1000;
+            anotar(`      código ${u?.codigo} em ${seg.toFixed(1)} s: ${u?.placa.adaptador ?? u?.placa.semPlaca}`);
+            assert.ok(u && [0, 3].includes(u.codigo));
+            assert.ok(seg < 10);
+            assert.equal(jobs.ultimo, ultimo, 'a consulta não passa pela fila nem pela saída');
+            estado.definirPlaca('nao-verificada');
+            await acoes.conferirUsb();
+            assert.equal(estado.placa.situacao, u!.codigo === 0 ? 'conectada' : 'nao-encontrada');
+        });
+
+        await etapa('job rodado fora da extensão: run_tb tb_alu aparece no indicador e o fim chega', async () => {
+            const p = powershell([path.join(raiz, 'scripts', 'run_tb.ps1'), 'tb_alu']);
+            await ate(() => execucoes.rodando.some(r => r.exec.pid === p.pid), 15000, 'o run_tb do terminal não apareceu');
+            const r = execucoes.rodando.find(x => x.exec.pid === p.pid)!;
+            assert.equal(r.exec.script, 'run_tb');
+            assert.equal(execucoes.vivadoRodando(), false);
+            await ate(() => execucoes.ultimo?.script === 'run_tb' && !execucoes.rodando.length, 60000, 'o fim do run_tb não chegou');
+            assert.deepEqual([execucoes.ultimo!.situacao, execucoes.ultimo!.codigo], ['terminou', 0]);
+        });
+
+        await etapa('Vivado rodando fora da extensão segura a fila; morto, vira "interrompido"', async () => {
+            const p = powershell([path.join(raiz, 'scripts', 'programar_placa.ps1'), '-Detect']);
+            await ate(() => execucoes.vivadoRodando(), 15000, 'o -Detect do terminal não apareceu');
+            const nosso = jobs.run(detect);
+            await esperar(500);
+            assert.equal(jobs.fila.length, 1, 'o job da extensão espera o Vivado de fora');
+            cp.execFileSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { windowsHide: true });
+            await ate(() => execucoes.ultimo?.script === 'programar_placa', 10000, 'a morte do -Detect de fora não foi notada');
+            assert.equal(execucoes.ultimo!.situacao, 'interrompido');
+            await ate(() => jobs.fila.length === 0, 5000, 'a fila não andou depois do job de fora');
+            const r = await nosso;
+            anotar(`      job da extensão depois do de fora: código ${r.codigo}`);
+            assert.ok([0, 3].includes(r.codigo));
         });
     }
 }
