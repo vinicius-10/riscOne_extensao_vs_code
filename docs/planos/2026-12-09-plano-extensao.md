@@ -1,6 +1,6 @@
 # Plano da extensão do VS Code para o processador RISC-V
 
-Data: 2026-12-09 · Status: **F0 a F3 concluídas; mudanças 5, 8, 3, 4 e 6 feitas no processador (contrato 1.4.0); F4 em andamento; F5 espera as mudanças 1 e 2** · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
+Data: 2026-12-09 · Status: **F0 a F4 concluídas; mudanças 5, 8, 3, 4, 6, 1 e 2 feitas no processador (contrato 1.7.0); F5 em andamento** · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
 
 ## Objetivo e critério de pronto
 
@@ -310,9 +310,9 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
   §1, §8, §12 e §13, parsers (`lerExecucao`, linha `adaptador`) e `npm test`. A integração com o
   processador real fica para depois do lote 3 (a sessão de lá estava com o Vivado rodando e scripts
   sem commit).
-  Pendente no processador, esperando o usuário: `-Detect` com a chave em OFF sai com 2 em vez de 3
-- [ ] F4 (10/12), código pronto e commitado; falta rodar `test/integracao/rodar.ps1 -Etapas f4` (e f1–f3)
-  com o processador parado (a sessão de lá estava no lote 3):
+  O `-Detect` com a chave em OFF saindo com 2 foi corrigido no lote 3 (contrato 1.7.0).
+- [x] F4 (10/12). Integração completa (f1–f4) com o processador no contrato 1.7.0 e a placa ligada: 25
+  etapas OK:
   - [x] T parte 2: cada job recebe `RISCV_PROJETO_VIVADO` e `RISCV_PASTA_APPS` (absolutos) da
     configuração; sem aviso de caminho a partir do contrato 1.2.0
   - [x] U parte 2: `-Detect -Rapido` fora da fila e da saída, a cada `riscv.intervaloPlacaUsb` s (padrão
@@ -323,10 +323,15 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
     (`run_tb · 0:03 · terminal`, etapa pelo `vivado.log`, "sem atividade"), "interrompido" quando o PID
     morre sem `fim`, último resultado na barra; um Vivado de fora segura a fila; cancelar mata só os
     processos abertos pelo script (o PID pode ser o terminal do usuário)
-  - [ ] integração f4: pasta de programas por variável, placa pelo USB, `run_tb` rodado fora, fila
-    esperando um `-Detect` de fora e "interrompido" ao matá-lo
+  - [x] integração f4: pasta de programas por variável, placa pelo USB (código 0 em 1,4 s com a placa),
+    `run_tb` rodado fora, fila esperando um `-Detect` de fora e "interrompido" ao matá-lo
   - [ ] à mão: menu do indicador com um job de fora (ver log, cancelar com confirmação)
-- [ ] Mudanças 1 e 2 nos scripts do processador
+- [x] Mudanças 1 e 2 nos scripts do processador (10/12, lote 3; commits `49d4898`, `89383e6` e, com a
+  correção da chave OFF aprovada pelo usuário, `c6dbdd7`): contrato **1.7.0**. `synth.ps1 -Bitstream`
+  (implica `-SaveDcp`; `.bit` mesmo com o timing violado, código 1), `programar_placa.ps1 -Base <tag>` e
+  a placa desligada saindo como `SEM_PLACA`, código 3. Conferido aqui: diff, saídas reais nas fixtures
+  (`synth/bitstream*`, `placa/base_*`, `placa/detect_chave_off*`), FLUXO §2, §5, §8 e §12, `npm test` e a
+  integração completa
 - [ ] F5
 - [ ] Mudança 7 nos scripts do processador (memórias no descritor; quando for mudar as memórias)
 - [ ] F6
