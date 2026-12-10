@@ -12,12 +12,15 @@ import { erroBuildSw, ocupacaoBuildSw, resultadoRunTb } from '../../src/parse';
 const relatorio: string[] = [];
 const anotar = (s: string) => { relatorio.push(s); console.log(s); };
 const esperar = (ms: number) => new Promise(r => setTimeout(r, ms));
+/** RISCV_PAUSA=<s>: pausa entre as etapas e no fim, para olhar a barra de status e a saída. */
+const pausa = () => esperar(Number(process.env.RISCV_PAUSA ?? 0) * 1000);
 
 async function etapa(nome: string, fn: () => Promise<void>) {
     const t0 = Date.now();
     try {
         await fn();
         anotar(`OK    ${nome} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+        await pausa();
     } catch (e) {
         anotar(`FALHA ${nome}: ${(e as Error).message}`);
         throw e;

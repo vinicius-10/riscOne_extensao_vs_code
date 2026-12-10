@@ -152,7 +152,9 @@ export function activate(ctx: vscode.ExtensionContext): { jobs: JobRunner } | un
         else { await falhou('Detectar placa', r); }
     });
 
-    configuracaoInicial(raiz, estado.descritor).then(() => barra.atualizarProcessador());
+    configuracaoInicial(raiz, estado.descritor).then(
+        () => barra.atualizarProcessador(),
+        e => vscode.window.showErrorMessage(`RISC-V: não consegui gravar a configuração inicial: ${(e as Error).message}`));
     return { jobs };
 }
 

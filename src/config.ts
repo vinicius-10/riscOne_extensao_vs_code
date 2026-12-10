@@ -38,10 +38,10 @@ export function pastaApps(raiz: string): string | undefined {
 
 // ---- Primeira abertura e edição (T parte 1) ----
 
-/** Projetos .xpr do workspace (fora das pastas de saída). */
+/** Projetos .xpr do workspace, fora das pastas de saída e das ocultas (.claude/worktrees tem cópias do projeto). */
 async function acharXprs(raiz: string): Promise<string[]> {
     const uris = await vscode.workspace.findFiles(
-        new vscode.RelativePattern(raiz, '**/*.xpr'), '**/{.Xil,build,node_modules,.git}/**', 20);
+        new vscode.RelativePattern(raiz, '**/*.xpr'), '{**/.*/**,**/build/**,**/node_modules/**}', 20);
     return uris.map(u => u.fsPath).sort();
 }
 

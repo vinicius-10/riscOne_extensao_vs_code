@@ -76,13 +76,13 @@
         "riscv.projetoVivado": {
           "type": "string",
           "default": "",
-          "scope": "resource",
+          "scope": "window",
           "markdownDescription": "Projeto do Vivado (`.xpr`) do processador, relativo à pasta do processador. Escolhido na primeira abertura; trocar pelo ⚙ da barra de status."
         },
         "riscv.pastaApps": {
           "type": "string",
           "default": "",
-          "scope": "resource",
+          "scope": "window",
           "markdownDescription": "Pasta dos programas (uma subpasta por programa), relativa à pasta do processador. Escolhida na primeira abertura; trocar pelo ⚙ da barra de status."
         },
         "riscv.vivadoBin": {
