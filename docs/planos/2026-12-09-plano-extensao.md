@@ -380,5 +380,12 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
     rodar", com a estratégia e a descrição do Vivado, e a contagem ao lado de "Todas as bases";
     escolher uma explica que ela precisa ser rodada na GUI. Rodar pela extensão espera a decisão do
     usuário (a regra de só leitura de `vivado/*.runs/` e um script novo no processador)
+  - [x] rodar pela GUI: a cópia do projeto foi descartada. A ponte (`tcl/ponte_vivado.tcl`, carregada
+    na GUI, conversa por arquivos) foi testada do uso ideal ao caos (`2026-12-10-testes-ponte.md`):
+    funciona. Dos testes saíram a validação do nome da run (curinga) e o `reiniciar` para a run
+    fantasma de um Vivado morto. Falta decidir o desenho e implementar o lado da extensão
+  - [x] casos extremos da extensão (`test/integracao/caos.ps1`): fechar ou derrubar o VS Code no meio
+    de um job deixava o Vivado órfão e invisível. Corrigido com o kill síncrono no `dispose` e com o
+    "Vivado órfão", que segura a fila e oferece "Refazer o resumo"
 - [ ] Mudança 7 nos scripts do processador (memórias no descritor; quando for mudar as memórias)
 - [ ] F6
