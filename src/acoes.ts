@@ -354,6 +354,7 @@ export class Acoes {
             }
             // Sem esperar a notificação: o "Rodando…" da árvore sai agora, não quando ela for fechada.
             const b = base;
+            await this.estado.usouBase(b);   // entra em "Recentes" já, mesmo sem "Usar como base"
             vscode.window.showInformationMessage(`${run} rodou em ${duracao(segundos)}: ${textoTiming(b.timing)}.`, 'Usar como base')
                 .then(esc => { if (esc) { this.estado.selecionarBase(b); } });
             return b;
