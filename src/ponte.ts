@@ -182,3 +182,22 @@ export function etapaDaRun(pastaRun: string, desde: number): { etapa?: string; a
         return { etapa, atividade: st.mtimeMs };
     } catch { return {}; }
 }
+
+// ---- Carregar a ponte na GUI ----
+
+/** Comando do Tcl Console que carrega a ponte (caminho com /, entre chaves por causa de espaços). */
+export function comandoPonte(arquivo: string): string {
+    return `source {${arquivo.replace(/\\/g, '/')}}`;
+}
+
+/**
+ * Vivado_init.tcl com a linha que carrega a ponte, trocando a de uma ponte antiga (outro caminho, como o
+ * da pasta de uma versão anterior da extensão). Undefined se ele já está certo.
+ */
+export function initComPonte(texto: string, arquivo: string): string | undefined {
+    const linha = `catch {${comandoPonte(arquivo)}}`;
+    const outras = linhas(texto).filter(l => !/ponte_vivado\.tcl/i.test(l));
+    while (outras.length && !outras[outras.length - 1].trim()) { outras.pop(); }
+    const novo = [...outras, linha, ''].join('\r\n');
+    return novo.replace(/\r/g, '') === texto.replace(/\r/g, '') ? undefined : novo;
+}

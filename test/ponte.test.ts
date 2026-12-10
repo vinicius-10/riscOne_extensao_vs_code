@@ -6,7 +6,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { test } from 'node:test';
 import { lerBatimento, respostaPonte, resultadoLote, runsDaResposta } from '../src/parse';
-import { caminhoDaRun, ehGui, etapaDaRun, fimDaRun, lerProcessos, pedir, Processo } from '../src/ponte';
+import { caminhoDaRun, comandoPonte, ehGui, etapaDaRun, fimDaRun, initComPonte, lerProcessos, pedir, Processo } from '../src/ponte';
 
 const XPR = 'D:\\valuc\\tcc\\processador_riscV\\vivado\\processador_riscV.xpr';
 const AGORA = 1_765_400_000_000;
@@ -155,4 +155,15 @@ test('ponte: fim e etapa pela pasta da run', () => {
         fs.utimesSync(path.join(pasta, 'runme.log'), antes, antes);
         assert.deepEqual(etapaDaRun(pasta, inicio), {});
     } finally { fs.rmSync(pasta, { recursive: true, force: true }); }
+});
+
+test('ponte: linha do Vivado_init.tcl (criar, já certa, trocar a antiga, manter o resto)', () => {
+    const arq = 'C:\\Users\\x\\AppData\\Roaming\\Code\\User\\globalStorage\\vinicius-10.riscv-tcc\\ponte_vivado.tcl';
+    const linha = 'catch {source {C:/Users/x/AppData/Roaming/Code/User/globalStorage/vinicius-10.riscv-tcc/ponte_vivado.tcl}}';
+    assert.equal(comandoPonte('D:\\a b\\ponte_vivado.tcl'), 'source {D:/a b/ponte_vivado.tcl}');
+    assert.equal(initComPonte('', arq), `${linha}\r\n`);
+    assert.equal(initComPonte(`${linha}\r\n`, arq), undefined);
+    assert.equal(initComPonte(`${linha}\n`, arq), undefined);
+    const antigo = 'set_param general.maxThreads 8\r\ncatch {source {D:/valuc/tcc/riscv-vscode/tcl/ponte_vivado.tcl}}\r\n\r\n';
+    assert.equal(initComPonte(antigo, arq), `set_param general.maxThreads 8\r\n${linha}\r\n`);
 });

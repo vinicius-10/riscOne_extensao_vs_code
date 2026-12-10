@@ -15,6 +15,7 @@ import { CONTRATO_SEM_DESCRITOR, lerDescritor, situacaoContrato } from './descri
 import { Estado } from './estado';
 import { Execucoes } from './execucoes';
 import { JobRunner } from './jobs';
+import { comandoPonte, initComPonte } from './ponte';
 import { PainelComparacao } from './painel/comparacao';
 import { PainelUltimoJob } from './painel/ultimoJob';
 import { BarraDeStatus, EstadoDescritor } from './statusbar';
@@ -45,7 +46,17 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
 
     const jobs = new JobRunner(raiz, ctx.workspaceState, () => desc.bloqueio);
     const estado = new Estado(ctx.workspaceState);
-    const acoes = new Acoes(raiz, jobs, estado, contrato, ctx.extensionPath);
+    // A ponte é copiada para a pasta global da extensão, que não muda entre versões: o Vivado_init.tcl
+    // aponta para ela e continua valendo depois de atualizar a extensão.
+    const ponteTcl = path.join(ctx.globalStorageUri.fsPath, 'ponte_vivado.tcl');
+    try {
+        const nova = fs.readFileSync(path.join(ctx.extensionPath, 'tcl', 'ponte_vivado.tcl'));
+        if (!fs.existsSync(ponteTcl) || !nova.equals(fs.readFileSync(ponteTcl))) {
+            fs.mkdirSync(path.dirname(ponteTcl), { recursive: true });
+            fs.writeFileSync(ponteTcl, nova);
+        }
+    } catch (e) { vscode.window.showWarningMessage(`Não consegui copiar a ponte do Vivado para ${ponteTcl}: ${e}`); }
+    const acoes = new Acoes(raiz, jobs, estado, contrato, ctx.extensionPath, ponteTcl);
     const testes = new Testbenches(raiz, jobs, estado, acoes);
     const execucoes = new Execucoes(raiz, jobs);
     // A run pedida à GUI pela ponte roda fora dos jobs, mas ocupa o Vivado como eles (a em lote já é um job).
@@ -263,6 +274,7 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
         if (bit) { await acoes.gravarBit(bit); }
     });
     reg('riscv.configurarIntelliSense', () => configurarIntelliSense(raiz));
+    reg('riscv.instalarPonte', () => instalarPonte(ponteTcl));
     ctx.subscriptions.push(vscode.window.onDidChangeActiveTextEditor(e => { if (e) { oferecerIntelliSense(raiz, e.document, ctx.workspaceState); } }));
     if (vscode.window.activeTextEditor) { oferecerIntelliSense(raiz, vscode.window.activeTextEditor.document, ctx.workspaceState); }
     reg('riscv.atualizar', async () => {
@@ -294,3 +306,28 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
 }
 
 export function deactivate() { /* os jobs são cancelados no dispose do JobRunner */ }
+
+/**
+ * Põe no Vivado_init.tcl do usuário (lido por todo Vivado ao abrir) a linha que carrega a ponte, trocando a
+ * de uma ponte antiga. Em lote a ponte sai sem fazer nada, então só a GUI é afetada.
+ */
+async function instalarPonte(ponteTcl: string) {
+    const init = path.join(process.env.APPDATA ?? '', 'Xilinx', 'Vivado', 'Vivado_init.tcl');
+    const atual = fs.existsSync(init) ? fs.readFileSync(init, 'utf8') : '';
+    const novo = initComPonte(atual, ponteTcl);
+    if (novo === undefined) {
+        vscode.window.showInformationMessage(`O ${init} já carrega a ponte: ela fica ativa em toda GUI do Vivado que abrir.`);
+        return;
+    }
+    const ok = await vscode.window.showInformationMessage(`Carregar a ponte sempre que o Vivado abrir?`, {
+        modal: true,
+        detail: `Vai ${atual ? 'mudar' : 'criar'} o ${init}${/ponte_vivado\.tcl/i.test(atual) ? ', trocando a linha da ponte antiga,' : ''} com:\n\n` +
+            `catch {${comandoPonte(ponteTcl)}}\n\nVale para as GUIs abertas daqui em diante (numa já aberta, use o Tcl Console).`,
+    }, 'Gravar');
+    if (!ok) { return; }
+    try {
+        fs.mkdirSync(path.dirname(init), { recursive: true });
+        fs.writeFileSync(init, novo);
+        vscode.window.showInformationMessage(`Pronto: a ponte carrega sozinha nas próximas GUIs do Vivado (${init}).`);
+    } catch (e) { vscode.window.showErrorMessage(`Não consegui gravar ${init}: ${e}`); }
+}

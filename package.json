@@ -120,6 +120,11 @@
         "category": "RISC-V"
       },
       {
+        "command": "riscv.instalarPonte",
+        "title": "Carregar a ponte sempre que o Vivado abrir (Vivado_init.tcl)",
+        "category": "RISC-V"
+      },
+      {
         "command": "riscv.novaBase",
         "title": "Nova base (síntese e implementação)…",
         "category": "RISC-V",
@@ -365,6 +370,10 @@
         },
         {
           "command": "riscv.configurarIntelliSense",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.instalarPonte",
           "when": "riscv.ativo"
         },
         {

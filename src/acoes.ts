@@ -17,7 +17,7 @@ import {
     decodificarCp850, erroBuildSw, erroPowerShell, linhas, Ocupacao, ocupacaoBuildSw, RespostaPonte, respostaPonte, ResultadoPlaca, resultadoLote, resultadoPlaca,
     resultadoTroca, timingDoResumo,
 } from './parse';
-import { caminhoDaRun, etapaDaRun, fimDaRun, lerBatimentos, pastaDaRun, pedir, processosDaRun, processosVivado } from './ponte';
+import { caminhoDaRun, comandoPonte, etapaDaRun, fimDaRun, lerBatimentos, pastaDaRun, pedir, processosDaRun, processosVivado } from './ponte';
 import { dataCurta, textoOcupacao, textoTiming } from './textos';
 
 /** Presets de diretivas da "Nova base" (parâmetros do synth.ps1, FLUXO §5). */
@@ -39,8 +39,10 @@ export class Acoes {
         private readonly estado: Estado,
         /** Versão do contrato dos scripts (processador.json). */
         private readonly contrato: () => string,
-        /** Pasta da extensão (os Tcl da ponte e do lote ficam em tcl/). */
+        /** Pasta da extensão (o Tcl do lote fica em tcl/). */
         private readonly extensao: string,
+        /** Cópia da ponte num caminho que não muda entre versões (é o que vai no Vivado_init.tcl). */
+        private readonly ponteTcl: string,
     ) { }
 
     /**
@@ -313,14 +315,14 @@ export class Acoes {
             } else if (caminho.motivo === 'ponte_ocupada') {
                 vscode.window.showWarningMessage(`A GUI do Vivado (PID ${pids}) está ocupada e não respondeu: tente de novo quando ela estiver livre.`);
             } else {
-                const comando = `source {${path.join(this.extensao, 'tcl', 'ponte_vivado.tcl').replace(/\\/g, '/')}}`;
+                const comando = comandoPonte(this.ponteTcl);
                 const b = await vscode.window.showWarningMessage(
                     `A GUI do Vivado está aberta (PID ${pids}) sem a ponte da extensão. Rodar ${run} em lote agora seriam dois Vivados no ` +
                     'mesmo projeto: carregue a ponte na GUI (com o projeto aberto) e escolha a implementação de novo.', 'Copiar o comando');
                 if (b) {
                     await vscode.env.clipboard.writeText(comando);
                     vscode.window.showInformationMessage(`Copiado: ${comando}. Cole no Tcl Console da GUI do Vivado. Para carregar sempre, ` +
-                        'ponha essa linha no Vivado_init.tcl.');
+                        'use o comando "Carregar a ponte sempre que o Vivado abrir".');
                 }
             }
             return;
