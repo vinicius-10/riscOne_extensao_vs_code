@@ -383,7 +383,14 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
   - [x] rodar pela GUI: a cópia do projeto foi descartada. A ponte (`tcl/ponte_vivado.tcl`, carregada
     na GUI, conversa por arquivos) foi testada do uso ideal ao caos (`2026-12-10-testes-ponte.md`):
     funciona. Dos testes saíram a validação do nome da run (curinga) e o `reiniciar` para a run
-    fantasma de um Vivado morto. Falta decidir o desenho e implementar o lado da extensão
+    fantasma de um Vivado morto
+  - [x] lado da extensão (FLUXO §7.1; regra do CLAUDE.md ajustada com o usuário em 10/12): escolher
+    uma implementação "precisa rodar" pede ao Vivado que a rode, pela ponte com a GUI aberta ou em lote
+    (`tcl/rodar_run.ps1`) com ela fechada, e recusa GUI sem ponte, duas GUIs e Vivado ocupado. Cliente em
+    `src/ponte.ts` com testes de unidade (pedido com ponte de mentira, escolha do caminho com as linhas
+    de comando reais, fim e etapa pela pasta da run). "Rodando impl_N…" na árvore Bases, notificação
+    com a etapa e cancelar; no fim, "Usar como base"
+  - [ ] testar com o Vivado de verdade: ponte, lote, GUI sem ponte, cancelar
   - [x] casos extremos da extensão (`test/integracao/caos.ps1`): fechar ou derrubar o VS Code no meio
     de um job deixava o Vivado órfão e invisível. Corrigido com o kill síncrono no `dispose` e com o
     "Vivado órfão", que segura a fila e oferece "Refazer o resumo"

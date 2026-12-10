@@ -496,8 +496,12 @@ ficam no repositório da extensão (`tcl/`), não no do processador. Testes que 
 **Lote (`tcl/rodar_run.tcl`)**, só com a GUI fechada: `vivado -mode batch -source rodar_run.tcl -tclargs
 <xpr> <run> [forcar]` abre o projeto, aplica as mesmas recusas da ponte (sem `reiniciar`: a extensão já
 conferiu que nenhum processo roda a run), reseta se preciso, `launch_runs` e `wait_on_run`. Última linha
-`RESULTADO ok` ou `RESULTADO erro <codigo> [...]` (mesmos códigos da ponte); o código de saída não é
-confiável através do `vivado.bat`.
+`RESULTADO ok <run_info>` ou `RESULTADO erro <codigo> [...]` (mesmos códigos da ponte, mais `falhou`); o
+código de saída não é confiável através do `vivado.bat`. A extensão o chama como job pelo
+`tcl/rodar_run.ps1 -Projeto <xpr> -Run <run> [-Forcar]` (Vivado em `build/ponte_vivado/lote`, para o
+`.Xil` não cair na raiz; caminhos com `/` para o Tcl), com o `runme.log` da run como log da etapa. Se já
+há um job ou script com Vivado, recusa em vez de entrar na fila: esperando, a GUI poderia ser aberta e
+seriam dois Vivados no projeto.
 
 **Qual caminho** (decidido uma vez, com os processos via `Get-CimInstance Win32_Process`):
 
@@ -512,8 +516,12 @@ confiável através do `vivado.bat`.
 
 **Acompanhar:** marcadores em `runs/<run>/` com data posterior ao lançamento: `.vivado.begin.rst` (início),
 `.vivado.end.rst` (terminou bem), `.vivado.error.rst` (falhou); a etapa sai das linhas `Command:` do
-`runme.log`. Sem marcador final e sem processo rodando o `runme.bat` = a execução morreu. O checkpoint
-novo aparece pela descoberta de bases (watcher de `runs/*/*.dcp`).
+`runme.log`. Log parado por 1 min (uma etapa lenta fica minutos sem escrever, então silêncio não é
+travamento): procura um processo rodando o `runme.bat`; sem nenhum, pergunta o `estado` à ponte. Na fila
+(Queued) ou sem resposta, continua esperando; senão (inclusive "Running" sem processo, conferido de novo) a
+execução morreu. Cancelar mata a árvore do `runme.bat` (a GUI fica com a run "Running" até ser rodada de
+novo, o que a extensão faz com `reiniciar`). O checkpoint novo aparece pela descoberta de bases (watcher
+de `runs/*/*.dcp`), e a extensão oferece usá-lo como base.
 
 ---
 

@@ -21,8 +21,9 @@ arquivos de resultado, códigos de saída, regex para parsear) e o escopo combin
   ainda não tem checkpoint, a extensão pode pedir ao **próprio Vivado** que resete e rode a run
   (`reset_run`/`launch_runs`), pela ponte (`tcl/ponte_vivado.tcl`, carregada na GUI aberta) ou, com a GUI
   fechada, por um Vivado em lote (`tcl/rodar_run.tcl`). Quem mexe no projeto é sempre o Vivado; nunca dois
-  Vivados no mesmo projeto (GUI aberta sem a ponte = recusar). Esses dois Tcl ficam em `tcl/` da extensão,
-  e não nos scripts do processador, porque conversam com a GUI e o projeto dela, não com o fluxo em lote.
+  Vivados no mesmo projeto (GUI aberta sem a ponte = recusar). Esses Tcl (e o `tcl/rodar_run.ps1`, que
+  chama o do lote) ficam em `tcl/` da extensão, e não nos scripts do processador, porque conversam com a
+  GUI e o projeto dela, não com o fluxo em lote.
 - Testar a extensão pela janela de desenvolvimento (F5, Extension Development Host) com a pasta do
   processador aberta como workspace.
 - Textos da interface, comentários e documentação em português; identificadores em inglês.
