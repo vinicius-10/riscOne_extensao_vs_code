@@ -21,7 +21,7 @@ Se o formato de saída de um script mudar (linhas, arquivos, códigos de saída)
 documento **e** o parser da extensão no mesmo passo.
 
 **Versão do contrato:** campo `contrato` do `processador.json`, na raiz do processador (§12). Hoje
-**1.4.0**. Onde o comportamento mudou de uma versão para outra, a seção diz "até 1.0.0" / "desde
+**1.7.0**. Onde o comportamento mudou de uma versão para outra, a seção diz "até 1.0.0" / "desde
 1.1.0" etc.; a extensão continua aceitando os scripts antigos (sem descritor = 1.0.0).
 
 ---
@@ -148,9 +148,10 @@ base para o `trocar_programa.ps1`.
 no repositório do processador). Num checkpoint em que a IMEM virou ROM em LUTs, a troca falha na
 conferência de cobertura. Checkpoints antigos (antes de 08/12/2026) geralmente não servem.
 
-Ainda não existe um script que rode síntese + implementação **e** grave o `.bit` num passo só. O caminho
-equivalente é `synth.ps1 -SaveDcp` seguido de `trocar_programa.ps1` com o mesmo app (a troca não muda
-nada e só escreve o bitstream).
+**Síntese + `.bit` num passo (desde 1.5.0):** `synth.ps1 -Tag <tag> -App <app> -Bitstream` grava também
+`build/synth/<tag>/top_core.bit` (e o checkpoint: `-Bitstream` implica `-SaveDcp`), e
+`programar_placa.ps1 -Base <tag>` (desde 1.6.0) grava esse `.bit` na placa. Até 1.4.0 o caminho era
+`synth.ps1 -SaveDcp` seguido de `trocar_programa.ps1` com o mesmo app.
 
 ---
 
@@ -293,6 +294,7 @@ Não usa nem altera o `.xpr`. Leva **minutos** (padrão) a **dezenas de minutos*
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\synth.ps1 -Tag <tag> -App <app> -SaveDcp [opções]
+powershell -ExecutionPolicy Bypass -File .\scripts\synth.ps1 -Tag <tag> -App <app> -Bitstream [opções]   # desde 1.5.0
 powershell -ExecutionPolicy Bypass -File .\scripts\synth.ps1 -Compare
 powershell -ExecutionPolicy Bypass -File .\scripts\synth.ps1 -Tag <tag> -ParseOnly
 ```
@@ -302,6 +304,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\synth.ps1 -Tag <tag> -ParseOn
 | `-Tag <nome>` | pasta de saída `build/synth/<nome>/` (padrão `atual`). **Apaga o conteúdo anterior da pasta** |
 | `-App <app>` | programa carregado nas memórias na síntese (padrão `selftest`); `placa` = os `.mem` instalados |
 | `-SaveDcp` | grava `top_core_routed.dcp`, a base do `trocar_programa.ps1` |
+| `-Bitstream` | (desde 1.5.0) depois do route e dos relatórios, `write_bitstream` → `top_core.bit` com o programa do `-App`; implica `-SaveDcp`. Com `-SynthOnly`: `Write-Error` `-Bitstream precisa do place e route: nao use junto com -SynthOnly`, código 1, sem apagar a pasta da tag |
 | `-SynthOnly` | só síntese (timing estimado; não gera base) |
 | `-PhysOpt` | `phys_opt_design` entre place e route |
 | `-SynthDirective`, `-PlaceDirective`, `-RouteDirective` | `-directive` de cada etapa (ex.: `PerformanceOptimized`, `Explore`, `ExtraTimingOpt`, `NoTimingRelaxation`) |
@@ -320,7 +323,14 @@ powershell -ExecutionPolicy Bypass -File .\scripts\synth.ps1 -Tag <tag> -ParseOn
 | Esforço máximo | `-MaxEffort` |
 | Personalizado | escolher cada diretiva numa lista |
 
-**Console:** `Vivado (<etapa>) em <pasta> ...`, depois o conteúdo do `resumo.txt`.
+**Console:** `Vivado (<etapa>) em <pasta> ...`, depois o conteúdo do `resumo.txt`. Com `-Bitstream`
+(fixture `synth/bitstream.txt`), a etapa é `sintese + place + route + bitstream`, o resumo ganha a linha
+`Bitstream: <caminho> (write_bitstream 7.388 s)` logo depois de `Latches inferidos` (tempo com ponto; vai
+também para o `resumo.txt`) e a última linha do console é `bitstream: <caminho absoluto>` (minúscula,
+mesma regex da troca: `^bitstream: (.+\.bit)$`). O `.bit` sai mesmo com o timing violado (código 1); se o
+`write_bitstream` falhar ou o `.bit` não aparecer (`write_bitstream nao gerou <caminho>`), código 2. No
+`vivado.log`: `Command: write_bitstream` (etapa do indicador) e `BITSTREAM: <s> s`; o `run.tcl` termina com
+`write_bitstream` (o `-ParseOnly` reconhece por ele). No `historico.csv` a etapa continua `route`/`route-max`.
 
 **`build/synth/<tag>/resumo.txt`** (UTF-8 sem BOM), linhas com prefixo fixo:
 
@@ -348,7 +358,8 @@ Pior folga por familia (ns; detalhe em familias_det.txt):
 - Outros arquivos na pasta: `timing.rpt`, `paths.rpt`, `util.rpt`, `util_hier.rpt`, `methodology.rpt`,
   `power.rpt`, `familias.txt`, `familias_det.txt`, `vivado.log`, `run.tcl` (o Tcl exato que rodou: dá
   para ler as diretivas usadas), `app.txt` (programa da síntese), `program_bytes.mem`/`data.mem` (os
-  `.mem` da síntese: a troca confere contra eles) e, com `-SaveDcp`, `top_core_routed.dcp`.
+  `.mem` da síntese: a troca confere contra eles) e, com `-SaveDcp`, `top_core_routed.dcp` e, com
+  `-Bitstream`, `top_core.bit`.
 
 **`build/synth/historico.csv`** (uma linha por execução, UTF-8 com BOM, separador vírgula, números com
 vírgula decimal entre aspas): `Data, Tag, Programa, Etapa (synth|route|route-max), WNS, TNS, Fmax_MHz,
@@ -460,9 +471,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\programar_placa.ps1 -Detect
 powershell -ExecutionPolicy Bypass -File .\scripts\programar_placa.ps1 <app>            # build/programa/<app>/top_core.bit
 powershell -ExecutionPolicy Bypass -File .\scripts\programar_placa.ps1 -Run impl_N      # runs/impl_N/top_core.bit (GUI)
 powershell -ExecutionPolicy Bypass -File .\scripts\programar_placa.ps1 -Bit <arquivo.bit>
+powershell -ExecutionPolicy Bypass -File .\scripts\programar_placa.ps1 -Base <tag>       # build/synth/<tag>/top_core.bit (desde 1.6.0)
 ```
 
-Exatamente um de `<app>` / `-Run` / `-Bit`, ou `-Detect` (com ou sem `-Rapido`). Usa `scripts/programar_placa.tcl` (Hardware
+Exatamente um de `<app>` / `-Run` / `-Bit` / `-Base`, ou `-Detect` (com ou sem `-Rapido`); senão
+`Write-Error` `Informe o bitstream: <app>, -Bit <arquivo.bit>, -Run <impl_N> ou -Base <tag> (so um), ou use
+-Detect` (o `-Base <tag>` entrou no texto em 1.6.0). `-Base` sem `.bit`: `Bitstream nao encontrado:
+<caminho> (rode synth.ps1 -Tag <tag> -Bitstream)`, código 1. Usa `scripts/programar_placa.tcl` (Hardware
 Manager em lote: `open_hw_manager` → `connect_hw_server` → `open_hw_target` → `program_hw_devices`).
 Grava só o FPGA (volátil); gravar na flash não está implementado.
 
@@ -487,10 +502,13 @@ Com `-Detect`, as linhas `bitstream:` e `gravado em` não aparecem e a última �
 - O `-Detect` leva uns 15–20 s (abre o Vivado). Para um indicador "placa conectada" na extensão, não
   rodar em laço: rodar sob demanda ou só antes de gravar. Com a placa (10/12, fixture
   `placa/detect_com_placa.txt`): `alvo ...`, `dispositivo xc7a100t_0`, `OK`, `placa encontrada (16,7 s)`.
-- **Cabo ligado e chave POWER em OFF:** o `open_hw_target` falha (`ERROR: [Labtools 27-2269] No devices
-  detected on target ...`) e o script sai com **2** ("Vivado falhou"), sem `SEM_PLACA` (fixture
-  `placa/detect_chave_off.txt`). Correção proposta no processador (`catch` no `open_hw_target` →
-  `SEM_PLACA`, código 3), esperando o usuário.
+- **Cabo ligado e chave POWER em OFF:** desde 1.7.0, no `-Detect` e na gravação, código **3** com
+  `alvo ...`, `SEM_PLACA nenhum dispositivo na cadeia JTAG de <alvo> (placa desligada? confira a chave
+  POWER)` e `Placa nao encontrada.` (na gravação vem antes a linha `bitstream:`; fixtures
+  `placa/detect_chave_off.txt` e `placa/base_chave_off.txt`). O `vivado.log` continua com o `ERROR` do
+  Vivado; o script decide pela linha `PLACA: SEM_PLACA`. Até 1.6.0, o `open_hw_target` falhava (`ERROR:
+  [Labtools 27-2269] No devices detected on target ...`) e o script saía com **2** ("Vivado falhou"), sem
+  `SEM_PLACA` (fixture `placa/detect_chave_off_1.4.txt`).
 - **`-Detect -Rapido` (desde 1.3.0):** procura o adaptador USB-JTAG da Digilent nos dispositivos do
   Windows (CIM, sem Vivado, sem administrador), cerca de 1,5 s com o processo inteiro. Critério: dispositivo
   composto `USB\VID_0403&PID_6010\<série>` (FTDI FT2232H) presente, status OK, descrição do barramento
@@ -543,8 +561,8 @@ Código 0 se gerou sem erros, 1 caso contrário. Pode virar um botão "Compilar 
 > árvore, app ativo e modo na barra de status, indicador de atividade). As mudanças nos scripts que o
 > plano pede entram neste documento quando forem feitas no processador: o descritor
 > `processador.json`, a correção do `build_sw` aninhado, os caminhos configuráveis, o `-Detect -Rapido`
-> e o `build/execucoes/` já entraram (§1, §8, §12, §13; contrato 1.4.0); faltam o
-> `synth.ps1 -Bitstream` e o `programar_placa.ps1 -Base`.
+> o `build/execucoes/`, o `synth.ps1 -Bitstream` e o `programar_placa.ps1 -Base` já entraram (§1, §2, §5,
+> §8, §12, §13; contrato 1.7.0). Falta só a mudança 7 (tamanhos das memórias no descritor).
 
 1. **Painel lateral** (Activity Bar, ícone próprio) com árvores:
    - **Programas**: apps de `software/apps/`; ações Compilar, Simular (`tb_program -App`), Gerar
@@ -577,7 +595,7 @@ campos que não conhece. Lido em `src/descritor.ts`.
 {
   "nome": "processador_riscV",
   "descricao": "RV32I do TCC, Nexys A7-100T",
-  "contrato": "1.4.0",
+  "contrato": "1.7.0",
   "top": "top_core",
   "memorias": {
     "imem": { "arquivo": "program_bytes.mem" },
@@ -614,6 +632,9 @@ dos scripts. Sem `processador.json`, vale 1.0.0 (scripts de 09/12/2026).
 | 1.2.0 | 2026-12-10 | Caminhos configuráveis: `pastas` no descritor e as variáveis `RISCV_PROJETO_VIVADO` e `RISCV_PASTA_APPS` nos cinco scripts | §1, §12 |
 | 1.3.0 | 2026-12-10 | `programar_placa.ps1 -Detect -Rapido`: adaptador USB-JTAG pelo Windows, sem Vivado (cerca de 1,5 s) | §8 |
 | 1.4.0 | 2026-12-10 | Registro de execução em `build/execucoes/<script>-<pid>.json` | §13 |
+| 1.5.0 | 2026-12-10 | `synth.ps1 -Bitstream`: síntese + `.bit` num passo (implica `-SaveDcp`); linhas `Bitstream:` no resumo e `bitstream:` no fim do console | §2, §5 |
+| 1.6.0 | 2026-12-10 | `programar_placa.ps1 -Base <tag>`: grava `build/synth/<tag>/top_core.bit` | §8 |
+| 1.7.0 | 2026-12-10 | Cabo ligado e placa desligada (chave POWER em OFF): `-Detect` e gravação saem com `SEM_PLACA` e código 3, não mais 2 | §8 |
 
 ---
 
