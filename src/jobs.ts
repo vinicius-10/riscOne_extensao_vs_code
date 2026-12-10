@@ -11,7 +11,7 @@ import { decodificarCp850, etapaVivado, linhas, RE_GCC, RE_XVLOG } from './parse
 export type FonteProblemas = 'gcc' | 'xvlog';
 
 export interface JobSpec {
-    /** Script relativo à raiz do processador, ex.: software/build_sw.ps1. */
+    /** Script relativo à raiz do processador, ex.: software/build_sw.ps1, ou absoluto (os da extensão, em tcl/). */
     script: string;
     args: string[];
     /** Abre o Vivado em lote: entra na fila, um por vez. */
@@ -20,7 +20,7 @@ export interface JobSpec {
     ferramentas: Ferramenta[];
     /** Erros que este job manda para o painel Problemas (os anteriores da mesma fonte são limpos). */
     problemas?: FonteProblemas;
-    /** vivado.log que o script escreve (relativo à raiz), para a etapa do indicador. */
+    /** vivado.log que o script escreve (relativo à raiz ou absoluto), para a etapa do indicador. */
     log?: string;
     onLine?: (linha: string) => void;
 }
@@ -141,7 +141,7 @@ export class JobRunner implements vscode.Disposable {
 
     private iniciar(job: Job) {
         const spec = job.spec;
-        const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(this.raiz, spec.script), ...spec.args];
+        const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.resolve(this.raiz, spec.script), ...spec.args];
         if (spec.problemas) { this.problemas[spec.problemas].clear(); }
         // Comando completo entre separadores (K).
         this.saida.appendLine('');
@@ -225,7 +225,7 @@ export class JobRunner implements vscode.Disposable {
     private acompanharLogs() {
         for (const job of this.ativos) {
             if (!job.spec.log || !job.inicio) { continue; }
-            const arquivo = path.join(this.raiz, job.spec.log);
+            const arquivo = path.resolve(this.raiz, job.spec.log);
             let st: fs.Stats;
             try { st = fs.statSync(arquivo); } catch { continue; }
             if (st.mtimeMs < job.inicio - 2000) { continue; }
