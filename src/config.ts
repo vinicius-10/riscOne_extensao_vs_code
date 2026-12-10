@@ -139,13 +139,21 @@ export function ferramentaAusente(usadas: Ferramenta[]): { mensagem: string; con
     return undefined;
 }
 
-/** Variáveis de ambiente dos scripts: os caminhos das ferramentas (FLUXO §1). */
-export function ambiente(): NodeJS.ProcessEnv {
+/**
+ * Variáveis de ambiente dos scripts (FLUXO §1): os caminhos das ferramentas e, desde o contrato 1.2.0,
+ * o projeto do Vivado e a pasta dos programas configurados (têm prioridade sobre o processador.json;
+ * scripts mais antigos ignoram as duas).
+ */
+export function ambiente(raiz: string): NodeJS.ProcessEnv {
     const c = cfg();
-    return {
+    const env: NodeJS.ProcessEnv = {
         ...process.env,
         VIVADO_BIN: c.get<string>('vivadoBin') ?? '',
         RISCV_GCC_BIN: c.get<string>('gccBin') ?? '',
         TEXLIVE_BIN: c.get<string>('texliveBin') ?? '',
     };
+    const xpr = projetoVivado(raiz), apps = pastaApps(raiz);
+    if (xpr) { env.RISCV_PROJETO_VIVADO = xpr; }
+    if (apps) { env.RISCV_PASTA_APPS = apps; }
+    return env;
 }

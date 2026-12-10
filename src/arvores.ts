@@ -7,7 +7,7 @@ import { Base, chaveBase, ultimoBit } from './descoberta';
 import { Estado } from './estado';
 import { EstadoDescritor } from './statusbar';
 import { dataCurta, textoOcupacao, textoOcupacaoLongo, textoTiming } from './textos';
-import { CONTRATO_SEM_DESCRITOR } from './descritor';
+import { CONTRATO_SEM_DESCRITOR, temRecurso } from './descritor';
 
 /** Item de árvore com os filhos já montados e o que os comandos do item precisam. */
 export type No = vscode.TreeItem & { filhos?: No[]; app?: string; base?: Base; bit?: string };
@@ -27,11 +27,15 @@ function no(label: string, campos: Partial<No> = {}): No {
 
 const cmd = (command: string, title: string, ...args: unknown[]): vscode.Command => ({ command, title, arguments: args });
 
-/** Caminhos que os scripts de hoje usam fixos (até a mudança 3 do plano). */
+/** Caminhos fixos dos scripts até o contrato 1.1.0 (antes da mudança 3 do plano). */
 export const PADRAO_SCRIPTS = { projetoVivado: 'vivado/processador_riscV.xpr', apps: 'software/apps' };
 
-/** Avisos (T parte 1) quando a configuração difere dos caminhos fixos dos scripts. */
-export function avisosDeCaminho(raiz: string): string[] {
+/**
+ * Avisos (T parte 1) quando a configuração difere dos caminhos fixos dos scripts. Desde o contrato 1.2.0
+ * os scripts recebem os caminhos configurados (RISCV_PROJETO_VIVADO, RISCV_PASTA_APPS) e não há aviso.
+ */
+export function avisosDeCaminho(raiz: string, contrato: string): string[] {
+    if (temRecurso(contrato, '1.2.0')) { return []; }
     const rel = (p?: string) => p && path.relative(raiz, p).replace(/\\/g, '/');
     const avisos: string[] = [];
     const xpr = rel(projetoVivado(raiz));
@@ -51,7 +55,7 @@ export function arvoreProcessador(raiz: string, desc: () => EstadoDescritor): Ar
         const rel = (p?: string) => (p ? path.relative(raiz, p).replace(/\\/g, '/') || '.' : '(não escolhido)');
         const itens: No[] = [];
         if (bloqueio) { itens.push(no(bloqueio, { iconPath: new vscode.ThemeIcon('error'), tooltip: bloqueio })); }
-        for (const a of avisosDeCaminho(raiz)) { itens.push(no(a, { iconPath: new vscode.ThemeIcon('warning'), tooltip: a })); }
+        for (const a of avisosDeCaminho(raiz, descritor?.contrato ?? CONTRATO_SEM_DESCRITOR)) { itens.push(no(a, { iconPath: new vscode.ThemeIcon('warning'), tooltip: a })); }
         itens.push(no(descritor?.nome ?? path.basename(raiz), { description: descritor?.descricao, iconPath: new vscode.ThemeIcon('circuit-board') }));
         itens.push(no('Contrato dos scripts', {
             description: descritor?.contrato ?? `${CONTRATO_SEM_DESCRITOR} (sem processador.json${erro ? `: ${erro}` : ''})`,

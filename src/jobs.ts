@@ -140,7 +140,7 @@ export class JobRunner implements vscode.Disposable {
 
         job.inicio = job.ultimaAtividade = Date.now();
         const proc = cp.spawn('powershell.exe', args, {
-            cwd: this.raiz, env: ambiente(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+            cwd: this.raiz, env: ambiente(this.raiz), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
         });
         job.proc = proc;
         this.ativos.push(job);

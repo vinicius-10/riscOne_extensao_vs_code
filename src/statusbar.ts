@@ -119,7 +119,7 @@ export class BarraDeStatus implements vscode.Disposable {
         } else {
             t.appendMarkdown(`- Contrato dos scripts: ${CONTRATO_SEM_DESCRITOR} (sem processador.json${erro ? `: ${erro}` : ''})\n`);
         }
-        const avisos = avisosDeCaminho(this.raiz);
+        const avisos = avisosDeCaminho(this.raiz, descritor?.contrato ?? CONTRATO_SEM_DESCRITOR);
         for (const a of avisos) { t.appendMarkdown(`\n$(warning) ${a}\n`); }
         t.appendMarkdown('\nClique para trocar o projeto ou a pasta dos programas');
         this.processador.text = `${bloqueio || erro ? '$(error)' : avisos.length ? '$(warning)' : '$(chip)'} ${nome}`;

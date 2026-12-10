@@ -36,7 +36,7 @@ export class Testbenches implements vscode.Disposable {
     async descobrir() {
         const nomes = await new Promise<string[]>(resolve => cp.execFile('powershell.exe',
             ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(this.raiz, 'scripts', 'run_tb.ps1'), '-List'],
-            { cwd: this.raiz, env: ambiente(), windowsHide: true, timeout: 30000, encoding: 'buffer' },
+            { cwd: this.raiz, env: ambiente(this.raiz), windowsHide: true, timeout: 30000, encoding: 'buffer' },
             (err, stdout) => resolve(err ? [] : linhas(decodificarCp850(stdout)).map(s => s.trim()).filter(s => /^tb_\w+$/.test(s)))));
         const fontes = new Map<string, vscode.Uri>();
         for (const u of await vscode.workspace.findFiles(new vscode.RelativePattern(this.raiz, '**/tb_*.sv'), '{**/.*/**,**/build/**,**/node_modules/**}')) {
