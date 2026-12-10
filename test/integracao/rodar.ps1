@@ -9,14 +9,26 @@
 #>
 param(
     [string]$Processador = 'D:\valuc\tcc\processador_riscV',
-    [string]$Code = "$env:LOCALAPPDATA\Programs\Microsoft VS Code\bin\code.cmd"
+    [string]$Code = "$env:LOCALAPPDATA\Programs\Microsoft VS Code\bin\code.cmd",
+    # f1, f2 ou os dois separados por vírgula (padrão: todas as etapas).
+    [string]$Etapas = ''
 )
 $ErrorActionPreference = 'Stop'
 $Raiz = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $Tmp  = Join-Path $env:TEMP 'riscv-vscode-integracao'
 New-Item -ItemType Directory -Force $Tmp | Out-Null
 $env:RISCV_RELATORIO = Join-Path $Tmp 'relatorio.txt'
+$env:RISCV_ETAPAS = $Etapas
 Remove-Item $env:RISCV_RELATORIO -ErrorAction SilentlyContinue
+
+# Projeto e pasta dos programas como configuração do usuário do perfil temporário (caminhos absolutos),
+# para não criar o .vscode/settings.json no repositório do processador.
+$User = Join-Path $Tmp 'dados\User'
+New-Item -ItemType Directory -Force $User | Out-Null
+@{
+    'riscv.projetoVivado' = Join-Path $Processador 'vivado\processador_riscV.xpr'
+    'riscv.pastaApps'     = Join-Path $Processador 'software\apps'
+} | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $User 'settings.json')
 
 Push-Location $Raiz
 try { npm run compile } finally { Pop-Location }
@@ -26,5 +38,5 @@ try { npm run compile } finally { Pop-Location }
     "--extensionDevelopmentPath=$Raiz" "--extensionTestsPath=$(Join-Path $Raiz 'out\test\integracao\roteiro.js')" `
     $Processador
 $codigo = $LASTEXITCODE
-Get-Content $env:RISCV_RELATORIO -ErrorAction SilentlyContinue
+Get-Content -Encoding UTF8 $env:RISCV_RELATORIO -ErrorAction SilentlyContinue
 exit $codigo

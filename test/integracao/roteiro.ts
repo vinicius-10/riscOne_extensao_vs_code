@@ -1,12 +1,15 @@
-// Roteiro de integração da F1, rodado dentro do VS Code (Extension Development Host) pelo
-// --extensionTestsPath, com a pasta do processador aberta. Roda scripts de verdade (segundos a ~1 min;
-// nenhuma síntese) e confere o estado do executor de jobs. Relatório em $RISCV_RELATORIO.
-// Uso: test/integracao/rodar.ps1
+// Roteiro de integração, rodado dentro do VS Code (Extension Development Host) pelo
+// --extensionTestsPath, com a pasta do processador aberta. Roda scripts de verdade (segundos a ~2 min;
+// nenhuma síntese; nada é gravado na placa) e confere o executor de jobs (F1) e o estado do uso diário
+// (F2). Relatório em $RISCV_RELATORIO; RISCV_ETAPAS=f1 ou f2 roda só uma parte.
+// Uso: test/integracao/rodar.ps1 [-Etapas f2]
 import { strict as assert } from 'assert';
 import * as cp from 'child_process';
 import * as fs from 'fs';
+import * as path from 'path';
 import * as vscode from 'vscode';
-import type { JobRunner, JobSpec } from '../../src/jobs';
+import type { Api } from '../../src/extension';
+import type { JobSpec } from '../../src/jobs';
 import { erroBuildSw, ocupacaoBuildSw, resultadoRunTb } from '../../src/parse';
 
 const relatorio: string[] = [];
@@ -48,19 +51,29 @@ function descendentes(pid: number): number[] {
 
 const vivo = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
+const detect: JobSpec = {
+    script: 'scripts/programar_placa.ps1', args: ['-Detect'], vivado: true, ferramentas: ['vivado'], log: 'build/placa/vivado.log',
+};
+
 export async function run(): Promise<void> {
+    let api: Api | undefined;
     try {
         const ext = vscode.extensions.getExtension('vinicius-10.riscv-tcc')!;
-        const api = (await ext.activate()) as { jobs: JobRunner } | undefined;
-        const jobs = api!.jobs;
-        const detect: JobSpec = {
-            script: 'scripts/programar_placa.ps1', args: ['-Detect'], vivado: true, ferramentas: ['vivado'], log: 'build/placa/vivado.log',
-        };
+        api = (await ext.activate()) as Api | undefined;
+        const parte = (p: string) => !process.env.RISCV_ETAPAS || process.env.RISCV_ETAPAS.split(',').includes(p);
 
         await etapa('ativa com a pasta do processador', async () => {
             assert.ok(api, 'activate não devolveu o executor (raiz não encontrada?)');
         });
 
+        if (parte('f1')) { await f1(); }
+        if (parte('f2')) { await f2(); }
+    } finally {
+        if (process.env.RISCV_RELATORIO) { fs.writeFileSync(process.env.RISCV_RELATORIO, relatorio.join('\n') + '\n'); }
+    }
+
+    async function f1() {
+        const jobs = api!.jobs;
         await etapa('build_sw leds: código 0 e ocupação', async () => {
             const r = await jobs.run({ script: 'software/build_sw.ps1', args: ['leds'], vivado: false, ferramentas: ['gcc'], problemas: 'gcc' });
             assert.equal(r.codigo, 0);
@@ -137,7 +150,81 @@ export async function run(): Promise<void> {
             assert.ok(jobs.estimativa('build_sw') !== undefined);
             assert.ok(jobs.estimativa('programar_placa') !== undefined);
         });
-    } finally {
-        if (process.env.RISCV_RELATORIO) { fs.writeFileSync(process.env.RISCV_RELATORIO, relatorio.join('\n') + '\n'); }
+    }
+
+    async function f2() {
+        const { jobs, estado, acoes, testes } = api!;
+        const raiz = vscode.workspace.workspaceFolders![0].uri.fsPath;
+
+        await etapa('descoberta: programas e bases das duas fontes', async () => {
+            assert.ok(estado.apps.includes('leds') && estado.apps.includes('selftest'), `apps: ${estado.apps.join(', ')}`);
+            const synth = estado.bases.filter(b => b.fonte === 'synth'), gui = estado.bases.filter(b => b.fonte === 'gui');
+            anotar(`      ${estado.apps.length} programas; bases: ${synth.length} do synth.ps1, ${gui.length} da GUI (ativa: ${gui.find(b => b.atualNaGui)?.nome ?? '?'})`);
+            assert.ok(synth.length > 0 && gui.length > 0);
+            assert.ok(estado.bases.some(b => b.timing), 'timing lido de alguma base');
+        });
+
+        await etapa('compilar leds pela ação: build registrado com a ocupação', async () => {
+            assert.equal(await acoes.compilar('leds'), true);
+            const b = estado.builds.get('leds');
+            assert.ok(b?.ok && b.ocupacao, 'build ok com ocupação');
+        });
+
+        await etapa('compilar programa inexistente: build registrado com a mensagem clara', async () => {
+            assert.equal(await acoes.compilar('nao_existe'), false);
+            const b = estado.builds.get('nao_existe');
+            anotar(`      mensagem: ${b?.erro}`);
+            assert.match(b?.erro ?? '', /programa não encontrado/);
+        });
+
+        await etapa('simular selftest: tb_program passa (compilado antes)', async () => {
+            const r = await testes.simular('selftest');
+            assert.deepEqual(r, { tb_program: 'passou' });
+            assert.ok(estado.builds.get('selftest')?.ok, 'build do selftest registrado');
+        });
+
+        await etapa('simular programa inexistente: tb_program com erro, sem rodar o run_tb', async () => {
+            const r = await testes.simular('nao_existe');
+            assert.deepEqual(r, { tb_program: 'erro' });
+            assert.equal(jobs.ultimo?.nome, 'build_sw');
+        });
+
+        await etapa('aba Testing: lista do run_tb -List; tb_alu e tb_decoder passam', async () => {
+            await testes.descobrir();
+            const itens: vscode.TestItem[] = [];
+            testes.ctrl.items.forEach(i => itens.push(i));
+            anotar(`      ${itens.length} testbenches; tb_program: "${testes.ctrl.items.get('tb_program')?.description}"`);
+            assert.ok(itens.length >= 10);
+            const alvo = itens.filter(i => i.id === 'tb_alu' || i.id === 'tb_decoder');
+            const r = await testes.rodar(new vscode.TestRunRequest(alvo), new vscode.CancellationTokenSource().token);
+            assert.deepEqual(r, { tb_alu: 'passou', tb_decoder: 'passou' });
+        });
+
+        await etapa('modo, app ativo e base selecionada', async () => {
+            const modo = estado.modo;
+            await estado.alternarModo();
+            assert.notEqual(estado.modo, modo);
+            await estado.alternarModo();
+            await estado.definirAppAtivo('leds');
+            assert.equal(estado.appAtivo, 'leds');
+            const base = estado.bases.find(b => b.fonte === 'synth' && b.nome === 'sem_atrib_base');
+            assert.ok(base, 'base sem_atrib_base (a usada na F0)');
+            await estado.selecionarBase(base!);
+            assert.equal(estado.baseSelecionada?.nome, 'sem_atrib_base');
+        });
+
+        await etapa('gerar bitstream de leds com a base selecionada (compila antes; sem gravar)', async () => {
+            const inicio = Date.now();
+            const bit = await acoes.gerarBitstream('leds');
+            assert.ok(bit, 'trocar_programa devolveu o bitstream');
+            assert.equal(path.resolve(bit!).toLowerCase(), path.join(raiz, 'build', 'programa', 'leds', 'top_core.bit').toLowerCase());
+            assert.ok(fs.statSync(bit!).mtimeMs >= inicio - 2000, '.bit novo');
+        });
+
+        await etapa('placa: -Detect atualiza o estado', async () => {
+            await acoes.detectarPlaca();
+            anotar(`      placa: ${estado.placa.situacao}${estado.placa.detalhe ? ` (${estado.placa.detalhe})` : ''}`);
+            assert.ok(['ok', 'nao-encontrada'].includes(estado.placa.situacao));
+        });
     }
 }
