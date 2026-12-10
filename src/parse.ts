@@ -408,3 +408,52 @@ export function etapaVivado(linha: string): string | undefined {
 export const RE_GCC = /^\s*(.*?):(\d+):(\d+):\s+(warning|error|note):\s+(.*)$/;
 /** xvlog: "ERROR: [VRFC 10-2989] mensagem [D:/.../arquivo.sv:linha]". */
 export const RE_XVLOG = /^\s*ERROR: \[(VRFC [\d-]+)\] (.*?)\s*\[(.*):(\d+)\]\s*$/;
+
+// ---- Ponte com a GUI do Vivado (FLUXO §7.1) ----
+
+/** ponte-<pid>.txt: "pid N", "projeto <dir>/<nome>.xpr", "hora <ms>". */
+export interface Batimento {
+    pid: number;
+    projeto: string;
+    hora: number;
+}
+
+export function lerBatimento(texto: string): Batimento | undefined {
+    const campo = (nome: string) => new RegExp(`^${nome} (.+)$`, 'm').exec(texto)?.[1].trim();
+    const pid = Number(campo('pid')), hora = Number(campo('hora')), projeto = campo('projeto');
+    return pid && hora && projeto ? { pid, projeto, hora } : undefined;
+}
+
+/** run_info da ponte e do rodar_run.tcl: `<run> status {<STATUS>} progress <N>% needs_refresh <0|1>`. */
+export interface RunInfo {
+    run: string;
+    status: string;
+    progresso: number;
+    desatualizada: boolean;
+}
+
+export function runsDaResposta(texto: string): RunInfo[] {
+    return [...texto.matchAll(/(\S+) status \{([^}]*)\} progress (\d+)%? needs_refresh (\S+)/g)]
+        .map(m => ({ run: m[1], status: m[2], progresso: Number(m[3]), desatualizada: m[4] !== '0' }));
+}
+
+/** Resposta da ponte (`ok ...` / `erro <codigo> ...`) ou a linha `RESULTADO ...` do rodar_run.tcl. */
+export interface RespostaPonte {
+    ok: boolean;
+    /** Código do erro: ja_rodando, synth_desatualizado, run_invalido, run_inexistente, comando_desconhecido, tcl, falhou. */
+    codigo?: string;
+    texto: string;
+    runs: RunInfo[];
+}
+
+export function respostaPonte(texto: string): RespostaPonte {
+    const t = texto.trim();
+    const erro = /^erro (\S+)/.exec(t);
+    return { ok: /^ok\b/.test(t), codigo: erro?.[1], texto: t, runs: runsDaResposta(t) };
+}
+
+/** Última linha `RESULTADO ...` da saída do rodar_run.tcl. */
+export function resultadoLote(linhasSaida: string[]): RespostaPonte | undefined {
+    const l = [...linhasSaida].reverse().find(x => /^RESULTADO /.test(x));
+    return l ? respostaPonte(l.slice('RESULTADO '.length)) : undefined;
+}
