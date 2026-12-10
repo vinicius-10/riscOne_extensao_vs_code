@@ -1,6 +1,6 @@
 # Plano da extensão do VS Code para o processador RISC-V
 
-Data: 2026-12-09 · Status: **F0 a F3 concluídas; F4 e F5 esperam as mudanças 3, 4, 6, 1 e 2 no processador** (5 e 8 também pendentes) · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
+Data: 2026-12-09 · Status: **F0 a F3 concluídas; mudanças 5 e 8 feitas no processador (contrato 1.1.0); F4 e F5 esperam as mudanças 3, 4, 6, 1 e 2** · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
 
 ## Objetivo e critério de pronto
 
@@ -247,8 +247,12 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
 
 - [x] F0 (09/12): esqueleto limpo, 22 testes de parser passando com saídas reais; rascunho na tag
   `rascunho-2026-12-09`
-- [ ] Mudança 5 nos scripts do processador (descritor `processador.json` com nome, contrato e arquivos),
-  de preferência junto com a 8
+- [x] Mudanças 5 e 8 nos scripts do processador (10/12, lote 1 do
+  [pedido](2026-12-10-prompt-processador.md); branch `extensão-auxiliar-vscode` do processador, commits
+  `c1eff72` e `06d77d4`): `processador.json` com o contrato **1.1.0**; o `build_sw` falhando dentro do
+  `run_tb`/`trocar_programa`/`synth` não aborta mais (`BUILD` com o erro no `run_tb`). Conferido aqui:
+  diff, saídas reais nas fixtures (`*_1.1.txt`), FLUXO §1, §4–§6 e §12, extensão no contrato 1.1.0 e
+  `test/integracao/rodar.ps1` com o processador real
 - [x] F1 (09/12), feita antes da mudança 5: sem `processador.json` vale o contrato 1.0.0 (scripts de
   09/12); o descritor é lido no formato proposto e testado com fixtures. Conferido num VS Code de teste
   (`test/integracao/rodar.ps1`, scripts reais, perfil temporário):

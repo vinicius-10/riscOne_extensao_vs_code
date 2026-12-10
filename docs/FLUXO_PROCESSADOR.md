@@ -20,6 +20,10 @@ reimplementar em TypeScript o que um `.ps1` já faz.
 Se o formato de saída de um script mudar (linhas, arquivos, códigos de saída), atualizar este
 documento **e** o parser da extensão no mesmo passo.
 
+**Versão do contrato:** campo `contrato` do `processador.json`, na raiz do processador (§12). Hoje
+**1.1.0**. Onde o comportamento mudou de uma versão para outra, a seção diz "até 1.0.0" / "desde
+1.1.0"; a extensão continua aceitando os scripts antigos (sem descritor = 1.0.0).
+
 ---
 
 ## 1. Ambiente
@@ -37,7 +41,8 @@ documento **e** o parser da extensão no mesmo passo.
   ambiente (`VIVADO_BIN`, `RISCV_GCC_BIN`, `TEXLIVE_BIN`) a partir das configurações dela, e não como
   argumentos, porque nem todo script aceita todos os `-*Bin`.
 - **Como reconhecer o workspace do processador:** existem `scripts/run_tb.ps1`,
-  `software/build_sw.ps1` e `vivado/processador_riscV.xpr` na pasta aberta.
+  `software/build_sw.ps1` e `vivado/processador_riscV.xpr` na pasta aberta; desde o contrato 1.0.0 há
+  também o `processador.json` na raiz (§12).
 - **Números com vírgula decimal:** o Windows está em pt-BR, então o PowerShell escreve `-5,409` em
   `resumo.txt` e em `historico.csv`. O parser tem que aceitar vírgula **e** ponto.
 - **Saída dos scripts:** texto sem acentos (ASCII) no console. `resumo.txt` é UTF-8 sem BOM;
@@ -69,11 +74,12 @@ documento **e** o parser da extensão no mesmo passo.
 
   A mensagem vai da linha `<origem> : ` até a linha `No <script>:<linha> caractere:<coluna>` (em
   inglês, `At ... char:`). Quando a origem é uma função do script, aparece o nome dela (`Run : falhou: ...`).
-- **Script chamando outro `.ps1` com a saída redirecionada** (`& powershell -File build_sw.ps1 ... *> log`,
-  feito pelo `run_tb.ps1` e pelo `trocar_programa.ps1`): se o filho escreve em stderr (qualquer erro do
+- **Script chamando outro `.ps1` com a saída redirecionada** (o `build_sw` dentro do `run_tb.ps1`, do
+  `trocar_programa.ps1` e do `synth.ps1`). **Até 1.0.0:** se o filho escreve em stderr (qualquer erro do
   `build_sw`), o `$ErrorActionPreference = 'Stop'` do pai transforma isso em `NativeCommandError` e
-  **aborta o pai** no meio, com código 1, mostrando só a primeira linha do erro do filho. Ver §4 e §6
-  (problema a corrigir no processador, mudança 8 do plano).
+  **aborta o pai** no meio, com código 1, mostrando só a primeira linha do erro do filho. **Desde
+  1.1.0** (mudança 8 do plano): a chamada fica em `scripts/comum.ps1` (`Invoke-BuildSw`) e não aborta
+  mais; cada script decide pelo código de saída do filho (§4, §5, §6).
 
 ### Processos do Vivado e cancelamento
 
@@ -222,15 +228,33 @@ tb_core                FAIL
 - Código de saída: 0 se todos passaram, 1 se algum falhou.
 - Logs por testbench em `build/sim/<tb>/`: `compile.txt`, `elaborate.txt`, `simulate.txt`
   (+ `*.err.txt`, `build_sw.txt`). Dentro do `simulate.txt` os testbenches imprimem `[PASS]` / `[FAIL]`
-  e um resumo com contagem de erros.
+  e um resumo com contagem de erros. O `build_sw.txt` é **UTF-16 LE com BOM** (nos três scripts que
+  chamam o `build_sw`), com o console do `build_sw` e, se ele falhou, o bloco do `Write-Error` dele.
 - Erros de compilação do xvlog (em `compile.txt`, e repetidos no console do `run_tb.ps1` com 4 espaços
   na frente): `ERROR: [VRFC 10-2989] 'b' is not declared [D:/.../arquivo.sv:linha]` (caminho com `/`).
   Serve para um segundo *problem matcher*: `^\s*ERROR: \[(VRFC [\d-]+)\] (.*?)\s*\[(.*):(\d+)\]\s*$`.
   Conferido em 09/12: a mensagem e o `[arquivo:linha]` vêm **na mesma linha** (fixture
   `run_tb/xvlog_compile.txt`), então basta um matcher de uma linha.
-- **Status `BUILD` não aparece hoje** (problema do script, ver §1): quando o `build_sw` falha dentro de
-  um `tb_program`/`tb_netlist_program`/`tb_autoteste`, o `run_tb.ps1` é abortado pelo
-  `NativeCommandError` antes de imprimir o status. O console fica assim (código 1, sem resumo):
+- **Status `BUILD` desde 1.1.0:** quando o `build_sw` falha dentro de um
+  `tb_program`/`tb_netlist_program`/`tb_autoteste`, sai o status `BUILD` e as linhas de detalhe são o
+  erro: as linhas do gcc/ligador com `: error:`, `: fatal error:` ou `will not fit in region` (formato
+  do gcc da §3, com os 4 espaços na frente) e, por último, a mensagem do `Write-Error` do `build_sw`
+  juntada numa linha, sem o prefixo `<caminho>\build_sw.ps1 : ` (no erro de compilação ela é
+  `falhou: riscv-none-elf-gcc.exe <linha de comando inteira>`, com mais de 700 colunas). Depois vem o
+  `log:` do `build_sw.txt`, os testbenches seguintes rodam e o resumo aparece (código 1). Fixtures
+  `run_tb/build_falhou_1.1.txt` e `run_tb/build_erro_gcc_1.1.txt`:
+
+  ```text
+  tb_program             BUILD
+      Programa nao encontrado: D:\...\software\apps\nao_existe (use -List)
+      log: D:\...\build\sim\tb_program\build_sw.txt
+  tb_alu                 PASS
+
+  1/2 testbenches passaram
+  ```
+
+- **Até 1.0.0 o status `BUILD` não aparecia** (ver §1): o `run_tb.ps1` era abortado pelo
+  `NativeCommandError` antes de imprimir o status. O console ficava assim (código 1, sem resumo):
 
   ```text
   tb_program             powershell.exe : D:\...\software\build_sw.ps1 : Programa nao encontrado:
@@ -240,7 +264,7 @@ tb_core                FAIL
   ```
 
   A extensão trata "código 1 sem a linha de resumo" como script interrompido e mostra a mensagem do
-  erro. Os testbenches seguintes da lista não rodam.
+  erro. Os testbenches seguintes da lista não rodavam.
 
 ---
 
@@ -320,6 +344,10 @@ Os comandos do Hardware Manager não têm essa linha; o eco do Tcl no nível de 
 `^Command: (\w+)` e `^# (open_hw_manager|connect_hw_server|open_hw_target)\b`.
 
 **Código de saída:** 0 timing fecha, 1 timing viola (o run deu certo!), 2 Vivado falhou ou timeout.
+Um `Write-Error` do script (ex.: o `build_sw` do `-App` falhou) também sai com 1, sem abrir o Vivado:
+desde 1.1.0, com as linhas de erro do `build_sw` (2 espaços) antes do `build_sw.ps1 <app> falhou (ver
+<build_sw.txt>)`, como na §6 (fixture `synth/app_inexistente_1.1.txt`); até 1.0.0, abortado pelo
+`NativeCommandError`. Só o `resumo.txt` (linha `Timing:`) separa as duas situações.
 
 **Descobrir bases:** subpastas de `build/synth/` que contêm `top_core_routed.dcp`. Mostrar junto o
 `app.txt`, a linha de timing do `resumo.txt`, as diretivas do `run.tcl` e a data do `.dcp`.
@@ -368,10 +396,18 @@ Com `-Sim`, linhas `netlist: [PASS] ...` e no fim `Simulacao do netlist: PASS` o
 - Código de saída: 0 ok, 1 simulação do netlist falhou, 2 Vivado falhou (erros `ERROR`/`CRITICAL` e as
   últimas 8 linhas do log, prefixadas com `  | `, aparecem no console).
 - **Exceções ao código acima** (conferido em 09/12): um `Write-Error` do próprio script (base não
-  encontrada, `-Base` e `-Run` juntos) sai com **1**; e quando o `build_sw` do app falha, o script é
-  abortado pelo `NativeCommandError` (§1) também com **1**, sem a mensagem `build_sw.ps1 <app> falhou`.
-  Ou seja, hoje o código 1 não quer dizer só "simulação do netlist falhou": a extensão olha se houve
-  a linha `Simulacao do netlist` antes de concluir isso (mudança 8 do plano corrige no processador).
+  encontrada, `-Base` e `-Run` juntos, o `build_sw` do app falhou) sai com **1**. Ou seja, o código 1
+  não quer dizer só "simulação do netlist falhou": a extensão olha se houve a linha `Simulacao do
+  netlist` antes de concluir isso.
+- **`build_sw` do app falhando:** desde 1.1.0, o script imprime as linhas de erro do `build_sw` (as
+  mesmas do `BUILD` da §4, com **2** espaços na frente) e sai pelo `Write-Error`
+  `build_sw.ps1 <app> falhou (ver <build_sw.txt>)`, código 1, sem abrir o Vivado (cerca de 1 s). O
+  `erroPowerShell` devolve essa mensagem; a causa está nas linhas de 2 espaços antes dela (fixture
+  `trocar/app_inexistente_1.1.txt`). Até 1.0.0, o script era abortado pelo `NativeCommandError` (§1),
+  sem essa mensagem (fixture `trocar/app_inexistente.txt`). A extensão compila antes da troca, então
+  na prática esse caso só aparece quando o script é rodado pelo terminal.
+- `-CheckOnly` com sucesso: as linhas `TROCA:` sem o `write_bitstream`, `OK` e
+  `Vivado (troca, so check): <s> s`, sem a linha `bitstream:` (fixture `trocar/checkonly_ok.txt`).
 - Saída em `build/programa/<app>/` (apagada a cada execução): `top_core.bit`, `top_core_trocado.dcp`,
   `vivado.log`, `build_sw.txt`, `stdout.txt` e, com `-Sim`, `top_core_funcsim.v` e logs do xsim.
 - Falha típica `o checkpoint base nao bate com os .mem da base` → base de antes do protótipo A ou `.mem`
@@ -461,8 +497,10 @@ Código 0 se gerou sem erros, 1 caso contrário. Pode virar um botão "Compilar 
 > Escopo inicial. Foi refinado no mesmo dia pelo comparativo com outras extensões; a versão que vale
 > está no [plano](planos/2026-12-09-plano-extensao.md) (ex.: testbenches na aba Testing em vez de
 > árvore, app ativo e modo na barra de status, indicador de atividade). As mudanças nos scripts que o
-> plano pede (descritor `processador.json` com a versão do contrato, caminhos configuráveis, `-Detect -Rapido`, `build/execucoes/`) entram
-> neste documento quando forem feitas no processador.
+> plano pede entram neste documento quando forem feitas no processador: o descritor
+> `processador.json` e a correção do `build_sw` aninhado já entraram (§12, contrato 1.1.0); faltam os
+> caminhos configuráveis, o `-Detect -Rapido`, o `build/execucoes/`, o `synth.ps1 -Bitstream` e o
+> `programar_placa.ps1 -Base`.
 
 1. **Painel lateral** (Activity Bar, ícone próprio) com árvores:
    - **Programas**: apps de `software/apps/`; ações Compilar, Simular (`tb_program -App`), Gerar
@@ -481,3 +519,47 @@ Código 0 se gerou sem erros, 1 caso contrário. Pode virar um botão "Compilar 
    botão para abrir o arquivo relevante (`resumo.txt`, log, `.bit`).
 6. **Configurações**: caminhos de Vivado, gcc e TeX Live (padrões da seção 1), base padrão, preset padrão.
 7. Fila de jobs do Vivado (um por vez); síntese sempre em segundo plano.
+
+---
+
+## 12. Descritor `processador.json` e versão do contrato
+
+Arquivo na raiz do processador (desde o contrato 1.0.0, criado em 10/12/2026) que diz quem é o
+processador para os scripts e a extensão. JSON puro, UTF-8 sem BOM (quem lê tolera o BOM; o git do
+processador usa `autocrlf`, então pode vir com CRLF). A extensão **só lê**, com watcher, e ignora os
+campos que não conhece. Lido em `src/descritor.ts`.
+
+```json
+{
+  "nome": "processador_riscV",
+  "descricao": "RV32I do TCC, Nexys A7-100T",
+  "contrato": "1.1.0",
+  "top": "top_core",
+  "memorias": {
+    "imem": { "arquivo": "program_bytes.mem" },
+    "dmem": { "arquivo": "data.mem" }
+  }
+}
+```
+
+| Campo | Conteúdo | Desde |
+| :-- | :-- | :-- |
+| `nome`, `descricao` | Para mostrar no `⚙` da barra e na seção Processador | 1.0.0 |
+| `contrato` | Versão do contrato dos scripts, `MAIOR.MENOR.CORREÇÃO` (obrigatório) | 1.0.0 |
+| `top` | Módulo top da síntese | 1.0.0 |
+| `memorias.<nome>.arquivo` | Nome da imagem de memória (`program_bytes.mem`, `data.mem`) | 1.0.0 |
+| `memorias.<nome>.palavras`, `pilhaMinima` | Tamanhos (mudança 7 do plano; ainda não existem) | — |
+| `pastas.projetoVivado`, `pastas.apps` | Caminhos padrão (mudança 3 do plano; ainda não existem) | — |
+
+**Regra da versão** (a mesma do `docs/CONTRATO_SCRIPTS.md` do processador, onde fica o histórico do lado
+de lá): mudança compatível (parâmetro, linha ou arquivo novo, correção de um comportamento que o contrato
+já previa) sobe o MENOR; mudança que quebra algo que a extensão usa sobe o MAIOR. A extensão bloqueia
+tudo quando o MAIOR é diferente do dela e desativa os recursos que precisam de um MENOR maior que o
+dos scripts. Sem `processador.json`, vale 1.0.0 (scripts de 09/12/2026).
+
+**Histórico:**
+
+| Versão | Data | O que mudou | Seções |
+| :-- | :-- | :-- | :-- |
+| 1.0.0 | 2026-12-10 | Descritor `processador.json` na raiz; os scripts são os de 09/12/2026 | §12 |
+| 1.1.0 | 2026-12-10 | O `build_sw` falhando dentro de outro script não aborta mais quem chamou: `run_tb` com status `BUILD`, detalhe e resumo; `trocar_programa` e `synth` com as linhas de erro e o `Write-Error`, sem Vivado. Funções comuns em `scripts/comum.ps1` | §1, §4, §5, §6 |
