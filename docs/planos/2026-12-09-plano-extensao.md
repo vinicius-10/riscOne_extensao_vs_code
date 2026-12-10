@@ -1,6 +1,6 @@
 # Plano da extensão do VS Code para o processador RISC-V
 
-Data: 2026-12-09 · Status: **F0 concluída; próximo passo: mudança 5 (no processador) e F1** · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
+Data: 2026-12-09 · Status: **F0 e F1 concluídas; próximo passo F2** (mudanças 5 e 8 pendentes no processador) · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
 
 ## Objetivo e critério de pronto
 
@@ -241,7 +241,21 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
   `rascunho-2026-12-09`
 - [ ] Mudança 5 nos scripts do processador (descritor `processador.json` com nome, contrato e arquivos),
   de preferência junto com a 8
-- [ ] F1
+- [x] F1 (09/12), feita antes da mudança 5: sem `processador.json` vale o contrato 1.0.0 (scripts de
+  09/12); o descritor é lido no formato proposto e testado com fixtures. Conferido num VS Code de teste
+  (`test/integracao/rodar.ps1`, scripts reais, perfil temporário):
+  - [x] primeira abertura sugere o único `.xpr` (ignorando as cópias em `.claude/worktrees/`) e
+    `software/apps`, e grava os dois relativos no `.vscode/settings.json` (testado numa pasta falsa do
+    processador, para não criar o arquivo no repositório real); `⚙` troca pelo menu
+  - [x] comando entre separadores (K) na saída "RISC-V", que abre sozinha
+  - [x] ferramenta ausente: o job não inicia e a mensagem leva à configuração (H)
+  - [x] fila: um job do Vivado por vez; cancelar na fila e cancelar rodando (a árvore inteira morre)
+  - [x] indicador: `run_tb · tb_alu · 0:03`, `programar_placa · open_hw_manager · 0:07 / ~18 s`,
+    `⚠ ... sem atividade há 0:06` com limite de 0,1 min, `✓`/`código N`/`cancelado` depois do fim
+  - [ ] Problemas do gcc e do xvlog no editor: só as regex foram testadas (nenhum app real com erro;
+    conferir na F2 com um app de teste criado e apagado pelo usuário)
+  - Observação: a estimativa (X) só aparece depois de uma execução na mesma janela no perfil de teste,
+    porque o VS Code de teste fecha antes de gravar o `workspaceState`; no uso normal ela persiste
 - [ ] F2
 - [ ] F3
 - [ ] Mudanças 3, 4 e 6 nos scripts do processador
