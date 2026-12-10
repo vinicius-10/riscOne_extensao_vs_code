@@ -1,0 +1,6 @@
+run: maior_esfor‡o
+saida: a‡Æo
+C:\Users\valuc\AppData\Local\Temp\claude\s\039848708984\scratchpad\acento_bom.ps1 : erro: ‡
+    + CategoryInfo          : NotSpecified: (:) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : Microsoft.PowerShell.Commands.WriteErrorException,acento_bom.ps1
+ 

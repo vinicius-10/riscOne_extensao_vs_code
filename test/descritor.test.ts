@@ -1,0 +1,62 @@
+// Descritor processador.json (formato proposto no plano, mudança 5) e decodificação da saída do PowerShell.
+import { strict as assert } from 'assert';
+import * as fs from 'fs';
+import * as path from 'path';
+import { test } from 'node:test';
+import { CONTRATO_SEM_DESCRITOR, lerDescritor, situacaoContrato, temRecurso } from '../src/descritor';
+import { decodificarCp850, linhas } from '../src/parse';
+
+const bytes = (nome: string) => fs.readFileSync(path.join(__dirname, '..', '..', 'test', 'fixtures', nome));
+const fixture = (nome: string) => bytes(nome).toString('utf8');
+
+test('descritor completo', () => {
+    const { descritor, erro } = lerDescritor(fixture('descritor/completo.json'));
+    assert.equal(erro, undefined);
+    assert.equal(descritor!.nome, 'processador_riscV');
+    assert.equal(descritor!.contrato, '1.0.0');
+    assert.equal(descritor!.memorias!.imem.palavras, 1024);
+    assert.equal(descritor!.pastas!.projetoVivado, 'vivado/processador_riscV.xpr');
+    assert.deepEqual(situacaoContrato(descritor!.contrato), { bloqueado: false });
+});
+
+test('descritor mínimo, com BOM, sem memórias nem pastas', () => {
+    const { descritor, erro } = lerDescritor(fixture('descritor/minimo_com_bom.json'));
+    assert.equal(erro, undefined);
+    assert.equal(descritor!.memorias, undefined);
+    assert.equal(descritor!.pastas, undefined);
+});
+
+test('descritor sem contrato ou com JSON inválido', () => {
+    assert.match(lerDescritor(fixture('descritor/sem_contrato.json')).erro!, /falta o campo "contrato"/);
+    assert.match(lerDescritor(fixture('descritor/virgula_sobrando.json')).erro!, /^JSON inválido/);
+    assert.match(lerDescritor('[1, 2]').erro!, /não é um objeto/);
+    assert.match(lerDescritor('{ "contrato": "1.0" }').erro!, /MAIOR\.MENOR\.CORREÇÃO/);
+});
+
+test('contrato com MAIOR diferente bloqueia', () => {
+    const { descritor } = lerDescritor(fixture('descritor/maior_2.json'));
+    const s = situacaoContrato(descritor!.contrato);
+    assert.equal(s.bloqueado, true);
+    assert.match(s.motivo!, /atualize a extensão/);
+    assert.match(situacaoContrato('0.9.0').motivo!, /mais antigos/);
+});
+
+test('sem descritor = contrato de 09/12 (1.0.0)', () => {
+    assert.deepEqual(situacaoContrato(CONTRATO_SEM_DESCRITOR), { bloqueado: false });
+});
+
+test('recursos por MENOR', () => {
+    assert.equal(temRecurso('1.0.0', '1.0.0'), true);
+    assert.equal(temRecurso('1.0.0', '1.1.0'), false); // MENOR menor: recurso desativado
+    assert.equal(temRecurso('1.2.0', '1.1.0'), true);
+    assert.equal(temRecurso('1.1.0', '1.1.1'), false);
+    assert.equal(temRecurso('2.0.0', '1.1.0'), false);
+});
+
+test('saída do PowerShell redirecionado vem em CP850', () => {
+    // acentos_cp850.txt: Write-Host, Write-Output e Write-Error com "ç" e "ã" (script UTF-8 com BOM).
+    const ls = linhas(decodificarCp850(bytes('acentos_cp850.txt')));
+    assert.equal(ls[0], 'run: maior_esforço');
+    assert.equal(ls[1], 'saida: ação');
+    assert.match(ls[2], / : erro: ç$/);
+});

@@ -13,6 +13,21 @@ export function semBom(texto: string): string {
     return texto.charCodeAt(0) === 0xfeff ? texto.slice(1) : texto;
 }
 
+/** Bytes 0x80–0xFF da página de código 850 (OEM do Windows em pt-BR). */
+const CP850_ALTO =
+    'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐' +
+    '└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´­±‗¾¶§÷¸°¨·¹³²■ ';
+
+/**
+ * Saída de um powershell.exe filho: com stdout redirecionado, o PowerShell 5.1 escreve na página OEM
+ * (CP850 em pt-BR), não em UTF-8. Um byte por caractere, então dá para decodificar pedaço por pedaço.
+ */
+export function decodificarCp850(buf: Uint8Array): string {
+    let s = '';
+    for (const b of buf) { s += b < 0x80 ? String.fromCharCode(b) : CP850_ALTO[b - 0x80]; }
+    return s;
+}
+
 /** Linhas de uma saída com CRLF, LF ou os dois misturados (o PowerShell mistura). */
 export function linhas(texto: string): string[] {
     return texto.split(/\r?\n/);
