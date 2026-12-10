@@ -72,7 +72,26 @@ test('run_tb: FAIL com detalhes e log', () => {
     assert.deepEqual(r.resumo, { passaram: 0, total: 1 });
 });
 
-test('run_tb: build_sw falhando dentro do tb_program aborta o script (sem BUILD nem resumo)', () => {
+test('run_tb (contrato 1.1.0): build_sw falhando vira BUILD com o erro e o script segue', () => {
+    const r = resultadoRunTb(fixture('run_tb/build_falhou_1.1.txt'));
+    assert.deepEqual(r.tbs.map(t => [t.nome, t.status]), [['tb_program', 'BUILD'], ['tb_alu', 'PASS']]);
+    assert.deepEqual(r.tbs[0].detalhes, ['Programa nao encontrado: D:\\valuc\\tcc\\processador_riscV\\software\\apps\\nao_existe (use -List)']);
+    assert.match(r.tbs[0].log!, /build\\sim\\tb_program\\build_sw\.txt$/);
+    assert.deepEqual(r.resumo, { passaram: 1, total: 2 });
+});
+
+test('run_tb (contrato 1.1.0): erro do gcc no detalhe do BUILD', () => {
+    const r = resultadoRunTb(fixture('run_tb/build_erro_gcc_1.1.txt'));
+    assert.equal(r.tbs[0].status, 'BUILD');
+    const g = RE_GCC.exec('    ' + r.tbs[0].detalhes[0]);
+    assert.match(g![1], /^D:\\.*\\zz_teste_erro\\main\.c$/); // o recuo não entra no caminho
+    assert.equal(g![4], 'error');
+    assert.match(r.tbs[0].detalhes[1], /^falhou: riscv-none-elf-gcc\.exe /);
+    assert.deepEqual(r.resumo, { passaram: 0, total: 1 });
+    assert.deepEqual(resultadoRunTb(fixture('run_tb/program_pass.txt')).tbs.map(t => t.status), ['PASS']);
+});
+
+test('run_tb (contrato 1.0.0): build_sw falhando dentro do tb_program aborta o script (sem BUILD nem resumo)', () => {
     const texto = fixture('run_tb/build_falhou.txt');
     const r = resultadoRunTb(texto);
     assert.equal(r.tbs.length, 0);
@@ -114,6 +133,22 @@ test('trocar_programa: base inexistente e app inexistente', () => {
     assert.match(erroPowerShell(fixture('trocar/base_inexistente.txt'))!,
         /^Checkpoint base nao encontrado: .*nao_existe\\top_core_routed\.dcp \(rode synth\.ps1 -Tag nao_existe -SaveDcp\)$/);
     assert.equal(erroPowerShell(fixture('trocar/app_inexistente.txt')), 'Programa nao encontrado:');
+});
+
+test('trocar_programa e synth (contrato 1.1.0): build_sw falhando sai pelo Write-Error, sem Vivado', () => {
+    for (const f of ['trocar/app_inexistente_1.1.txt', 'synth/app_inexistente_1.1.txt']) {
+        const texto = fixture(f);
+        assert.match(erroPowerShell(texto)!, /^build_sw\.ps1 nao_existe falhou \(ver D:\\.*\\build_sw\.txt\)$/);
+        assert.ok(linhas(texto).includes('  Programa nao encontrado: D:\\valuc\\tcc\\processador_riscV\\software\\apps\\nao_existe (use -List)'));
+        assert.equal(resultadoTroca(texto).bitstream, undefined);
+    }
+});
+
+test('trocar_programa -CheckOnly: sem bitstream, com o tempo do Vivado', () => {
+    const r = resultadoTroca(fixture('trocar/checkonly_ok.txt'));
+    assert.match(r.base!, /sem_atrib_base\\top_core_routed\.dcp$/);
+    assert.equal(r.bitstream, undefined);
+    assert.equal(r.segundosVivado, 21.8);
 });
 
 test('programar_placa -Detect sem placa', () => {

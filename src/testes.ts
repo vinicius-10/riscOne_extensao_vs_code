@@ -99,7 +99,9 @@ export class Testbenches implements vscode.Disposable {
             atual = undefined;
             if (status === 'PASS') { run.passed(item); res[item.id] = 'passou'; }
             else {
-                const msg = new vscode.TestMessage([status === 'FAIL' ? 'falhou' : `parou na etapa ${status}`, ...detalhes].join('\n'));
+                const titulo = status === 'FAIL' ? 'falhou'
+                    : status === 'BUILD' ? 'o programa não compilou (build_sw)' : `parou na etapa ${status}`;
+                const msg = new vscode.TestMessage([titulo, ...detalhes].join('\n'));
                 if (log) { msg.location = new vscode.Location(vscode.Uri.file(path.resolve(this.raiz, log)), new vscode.Position(0, 0)); }
                 if (status === 'FAIL') { run.failed(item, msg); res[item.id] = 'falhou'; } else { errou(item, msg); }
             }

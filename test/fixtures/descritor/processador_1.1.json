@@ -1,0 +1,10 @@
+{
+  "nome": "processador_riscV",
+  "descricao": "RV32I do TCC, Nexys A7-100T",
+  "contrato": "1.1.0",
+  "top": "top_core",
+  "memorias": {
+    "imem": { "arquivo": "program_bytes.mem" },
+    "dmem": { "arquivo": "data.mem" }
+  }
+}

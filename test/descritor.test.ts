@@ -19,6 +19,17 @@ test('descritor completo', () => {
     assert.deepEqual(situacaoContrato(descritor!.contrato), { bloqueado: false });
 });
 
+test('descritor real do processador (contrato 1.1.0, só nomes das memórias)', () => {
+    const { descritor, erro } = lerDescritor(fixture('descritor/processador_1.1.json'));
+    assert.equal(erro, undefined);
+    assert.equal(descritor!.contrato, '1.1.0');
+    assert.equal(descritor!.top, 'top_core');
+    assert.equal(descritor!.memorias!.imem.arquivo, 'program_bytes.mem');
+    assert.equal(descritor!.memorias!.imem.palavras, undefined);
+    assert.equal(descritor!.pastas, undefined);
+    assert.deepEqual(situacaoContrato(descritor!.contrato), { bloqueado: false });
+});
+
 test('descritor mínimo, com BOM, sem memórias nem pastas', () => {
     const { descritor, erro } = lerDescritor(fixture('descritor/minimo_com_bom.json'));
     assert.equal(erro, undefined);

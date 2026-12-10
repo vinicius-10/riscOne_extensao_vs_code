@@ -139,8 +139,9 @@ export interface ResultadoTb {
 }
 
 /**
- * Console inteiro do run_tb.ps1. Sem resumo = o script parou no meio (ex.: o build_sw falhou dentro de
- * um tb_program e o PowerShell abortou com NativeCommandError, sem imprimir o status BUILD).
+ * Console inteiro do run_tb.ps1. Sem resumo = o script parou no meio (até o contrato 1.0.0, o build_sw
+ * falhando dentro de um tb_program abortava o script com NativeCommandError, sem o status BUILD; desde
+ * o 1.1.0 sai BUILD com o erro nos detalhes).
  */
 export function resultadoRunTb(texto: string): { tbs: ResultadoTb[]; resumo?: { passaram: number; total: number } } {
     const tbs: ResultadoTb[] = [];
@@ -351,6 +352,6 @@ export function etapaVivado(linha: string): string | undefined {
 // ---- Painel Problemas (§3 e §4) ----
 
 /** gcc: "arquivo:linha:coluna: error|warning|note: mensagem" (caminho do Windows, com o "D:" no começo). */
-export const RE_GCC = /^(.*?):(\d+):(\d+):\s+(warning|error|note):\s+(.*)$/;
+export const RE_GCC = /^\s*(.*?):(\d+):(\d+):\s+(warning|error|note):\s+(.*)$/;
 /** xvlog: "ERROR: [VRFC 10-2989] mensagem [D:/.../arquivo.sv:linha]". */
 export const RE_XVLOG = /^\s*ERROR: \[(VRFC [\d-]+)\] (.*?)\s*\[(.*):(\d+)\]\s*$/;

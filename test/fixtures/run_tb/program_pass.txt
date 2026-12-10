@@ -1,0 +1,3 @@
+tb_program             PASS
+
+1/1 testbenches passaram

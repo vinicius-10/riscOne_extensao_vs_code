@@ -1,0 +1,6 @@
+tb_program             BUILD
+    Programa nao encontrado: D:\valuc\tcc\processador_riscV\software\apps\nao_existe (use -List)
+    log: D:\valuc\tcc\processador_riscV\build\sim\tb_program\build_sw.txt
+tb_alu                 PASS
+
+1/2 testbenches passaram

@@ -1,0 +1,6 @@
+tb_program             BUILD
+    D:\valuc\tcc\processador_riscV\software\apps\zz_teste_erro\main.c:1:25: error: 'x' undeclared (first use in this function)
+    falhou: riscv-none-elf-gcc.exe -march=rv32i -mabi=ilp32 -Os -g -Wall -Wextra -ffreestanding -nostdlib -nostartfiles -msmall-data-limit=0 -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections -ID:\valuc\tcc\processador_riscV\software\common -T D:\valuc\tcc\processador_riscV\software\common\link.ld -Wl,--gc-sections,--no-check-sections,-Map=D:\valuc\tcc\processador_riscV\software\build\zz_teste_erro\zz_teste_erro.map -o D:\valuc\tcc\processador_riscV\software\build\zz_teste_erro\zz_teste_erro.elf D:\valuc\tcc\processador_riscV\software\common\crt0.S D:\valuc\tcc\processador_riscV\software\common\libc_min.c D:\valuc\tcc\processador_riscV\software\apps\zz_teste_erro\main.c -lgcc
+    log: D:\valuc\tcc\processador_riscV\build\sim\tb_program\build_sw.txt
+
+0/1 testbenches passaram

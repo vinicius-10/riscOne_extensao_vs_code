@@ -1,0 +1,10 @@
+base: D:\valuc\tcc\processador_riscV\build\synth\sem_atrib_base\top_core_routed.dcp
+  Programa nao encontrado: D:\valuc\tcc\processador_riscV\software\apps\nao_existe (use -List)
+D:\valuc\tcc\processador_riscV\scripts\trocar_programa.ps1 : build_sw.ps1 nao_existe falhou (ver 
+D:\valuc\tcc\processador_riscV\build\programa\nao_existe\build_sw.txt)
+No D:\valuc\tcc\processador_riscV\scripts\trocar_programa.ps1:66 caractere:9
++         Write-Error "build_sw.ps1 $App falhou (ver $swLog)"
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : Microsoft.PowerShell.Commands.WriteErrorException,trocar_programa.ps1
+ 

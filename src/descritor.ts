@@ -18,7 +18,7 @@ export interface Descritor {
 }
 
 /** Versão do contrato que esta extensão entende. */
-export const CONTRATO_EXTENSAO = '1.0.0';
+export const CONTRATO_EXTENSAO = '1.1.0';
 /** Scripts de antes do descritor (09/12/2026) seguem o contrato 1.0.0. */
 export const CONTRATO_SEM_DESCRITOR = '1.0.0';
 
