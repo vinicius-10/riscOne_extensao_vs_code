@@ -99,7 +99,7 @@ extension.ts          ativação (qualquer .xpr ou scripts/run_tb.ps1 no workspa
   que o checkpoint da `impl_N` (a conferência vai recusar); ao gravar um `.bit` existente de
   `build/programa/<app>/`, `.bit` mais velho que o último build do app. Na F4, também se a placa não
   aparece no USB (U).
-- **Ambiente dos scripts**: além de `VIVADO_BIN`, `RISCV_GCC_BIN` e `TEXLIVE_BIN`, a extensão repassa a
+- **Ambiente dos scripts**: além de `VIVADO_BIN` e `RISCV_GCC_BIN` (o `TEXLIVE_BIN` saiu em 10/12: nenhum script que a extensão chama usa o TeX Live), a extensão repassa a
   pasta de runs e a pasta de apps configuradas (nomes das variáveis definidos no processador, mudança 3).
 - **Indicador de atividade (Y)**: para jobs da extensão, ela já sabe a pasta de saída e lê o
   `vivado.log` enquanto cresce. Para jobs do terminal, lê `build/execucoes/<script>-<pid>.json` (mudança 6)

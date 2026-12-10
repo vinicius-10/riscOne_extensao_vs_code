@@ -32,7 +32,6 @@ scripts mais novos de outra versão maior, ela avisa e bloqueia o que não sabe 
    | :-- | :-- | :-- |
    | `riscv.vivadoBin` | Vivado (`VIVADO_BIN`) | `D:\ProgramFiles\AMDVitis\2025.2\Vivado\bin` |
    | `riscv.gccBin` | `riscv-none-elf-gcc` (`RISCV_GCC_BIN`) | `D:\ProgramFiles\xpack-riscv-none-elf-gcc-15.2.0-1\bin` |
-   | `riscv.texliveBin` | TeX Live (`TEXLIVE_BIN`) | `D:\ProgramFiles\texlive\2021\bin\win32` |
    | `riscv.projetoVivado`, `riscv.pastaApps` | Projeto `.xpr` e pasta dos programas, se não forem os do `processador.json` | vazio |
    | `riscv.intervaloPlacaUsb` | Segundos entre as conferências da placa pelo USB (`0` desliga) | 15 |
    | `riscv.limiteSemAtividade` | Minutos sem saída até avisar "sem atividade" (nunca cancela) | 3 |

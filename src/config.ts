@@ -192,7 +192,6 @@ export function ambiente(raiz: string): NodeJS.ProcessEnv {
         ...process.env,
         VIVADO_BIN: c.get<string>('vivadoBin') ?? '',
         RISCV_GCC_BIN: c.get<string>('gccBin') ?? '',
-        TEXLIVE_BIN: c.get<string>('texliveBin') ?? '',
     };
     const xpr = projetoVivado(raiz), apps = pastaApps(raiz);
     if (xpr) { env.RISCV_PROJETO_VIVADO = xpr; }

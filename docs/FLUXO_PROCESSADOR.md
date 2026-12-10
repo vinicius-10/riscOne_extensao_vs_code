@@ -40,8 +40,9 @@ documento **e** o parser da extensão no mesmo passo.
 
 - Sempre rodar com `powershell -NoProfile -ExecutionPolicy Bypass -File <script> <args>` e
   **diretório de trabalho = raiz**. A extensão deve passar os caminhos de ferramenta como variáveis de
-  ambiente (`VIVADO_BIN`, `RISCV_GCC_BIN`, `TEXLIVE_BIN`) a partir das configurações dela, e não como
-  argumentos, porque nem todo script aceita todos os `-*Bin`.
+  ambiente (`VIVADO_BIN`, `RISCV_GCC_BIN`) a partir das configurações dela, e não como
+  argumentos, porque nem todo script aceita todos os `-*Bin`. O TeX Live (`TEXLIVE_BIN`) só serve ao
+  `build_tcc.ps1` (§9), que a extensão não chama: ela não tem configuração para ele.
 - **Caminhos configuráveis (desde 1.2.0, `scripts/comum.ps1`):** prioridade variável de ambiente >
   `pastas` do descritor > caminho de sempre; absolutos ou relativos à raiz. A extensão passa
   `RISCV_PROJETO_VIVADO` e `RISCV_PASTA_APPS` (absolutos) a partir das configurações `riscv.projetoVivado`
@@ -653,7 +654,7 @@ Código 0 se gerou sem erros, 1 caso contrário. Pode virar um botão "Compilar 
    Problemas.
 5. **Output channel** com a saída ao vivo de cada script; notificação ao terminar com o resultado e
    botão para abrir o arquivo relevante (`resumo.txt`, log, `.bit`).
-6. **Configurações**: caminhos de Vivado, gcc e TeX Live (padrões da seção 1), base padrão, preset padrão.
+6. **Configurações**: caminhos de Vivado e gcc (padrões da seção 1; o TeX Live saiu, ver §1), base padrão, preset padrão.
 7. Fila de jobs do Vivado (um por vez); síntese sempre em segundo plano.
 
 ---

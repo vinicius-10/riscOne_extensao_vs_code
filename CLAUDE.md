@@ -39,7 +39,8 @@ arquivos de resultado, códigos de saída, regex para parsear) e o escopo combin
 - Windows 11, Windows PowerShell 5.1. Node/npm: conferir a versão instalada antes de escolher
   dependências.
 - Ferramentas do processador fora do PATH (caminhos na §1 do FLUXO); a extensão expõe esses caminhos
-  como configurações e os repassa como `VIVADO_BIN`, `RISCV_GCC_BIN`, `TEXLIVE_BIN`.
+  como configurações e os repassa como `VIVADO_BIN` e `RISCV_GCC_BIN` (o TeX Live não: só o `build_tcc.ps1`
+  usa, e a extensão não o chama).
 - Cancelar job = matar a árvore de processos (`taskkill /T /F`), senão o Vivado continua rodando.
 - O antivírus AVG pode interferir em conexões locais (`127.0.0.1`); se algo local falhar sem motivo,
   lembrar o usuário de desligá-lo temporariamente.

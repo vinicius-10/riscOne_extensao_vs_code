@@ -253,11 +253,6 @@
           "default": "D:\\ProgramFiles\\xpack-riscv-none-elf-gcc-15.2.0-1\\bin",
           "description": "Pasta bin do riscv-none-elf-gcc (repassada como RISCV_GCC_BIN)."
         },
-        "riscv.texliveBin": {
-          "type": "string",
-          "default": "D:\\ProgramFiles\\texlive\\2021\\bin\\win32",
-          "description": "Pasta bin do TeX Live (repassada como TEXLIVE_BIN)."
-        },
         "riscv.intervaloPlacaUsb": {
           "type": "number",
           "default": 15,
