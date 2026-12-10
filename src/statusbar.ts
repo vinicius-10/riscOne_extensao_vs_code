@@ -102,7 +102,7 @@ export class BarraDeStatus implements vscode.Disposable {
         const { descritor, erro, bloqueio } = this.estado();
         const xpr = projetoVivado(this.raiz);
         const apps = pastaApps(this.raiz);
-        const rel = (p?: string) => (p ? path.relative(this.raiz, p) || '.' : '(não escolhido)');
+        const rel = (p?: string) => (p ? path.relative(this.raiz, p).replace(/\\/g, '/') || '.' : '(não escolhido)');
         const nome = descritor?.nome ?? (xpr ? path.basename(xpr, '.xpr') : path.basename(this.raiz));
         const t = new vscode.MarkdownString('', true);
         t.appendMarkdown(`**${nome}**${descritor?.descricao ? ` · ${descritor.descricao}` : ''}\n\n`);

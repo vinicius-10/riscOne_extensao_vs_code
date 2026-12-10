@@ -48,7 +48,7 @@ export function avisosDeCaminho(raiz: string): string[] {
 export function arvoreProcessador(raiz: string, desc: () => EstadoDescritor): Arvore {
     return new Arvore(() => {
         const { descritor, erro, bloqueio } = desc();
-        const rel = (p?: string) => (p ? path.relative(raiz, p) || '.' : '(não escolhido)');
+        const rel = (p?: string) => (p ? path.relative(raiz, p).replace(/\\/g, '/') || '.' : '(não escolhido)');
         const itens: No[] = [];
         if (bloqueio) { itens.push(no(bloqueio, { iconPath: new vscode.ThemeIcon('error'), tooltip: bloqueio })); }
         for (const a of avisosDeCaminho(raiz)) { itens.push(no(a, { iconPath: new vscode.ThemeIcon('warning'), tooltip: a })); }
