@@ -102,7 +102,8 @@ export function descobrirBases(raiz: string, xpr: string | undefined): Base[] {
         bases.push({
             fonte: 'synth', nome, dcp, relatorio, etapas,
             bit: fs.existsSync(bit) ? bit : undefined,
-            timing: timingDoResumo(ler(relatorio)),
+            // Sem resumo.txt (o Vivado terminou sem o script, ou o arquivo está preso): o timing.rpt da mesma pasta.
+            timing: timingDoResumo(ler(relatorio)) ?? timingDoRpt(ler(path.join(pasta, 'timing.rpt'))),
             app: ler(path.join(pasta, 'app.txt')).trim() || undefined,
             diretivas: resumoDiretivas(etapas),
             data: fs.statSync(dcp).mtime,

@@ -270,6 +270,11 @@ test('GUI: estratégia e implementação ativa no .xpr', () => {
     assert.deepEqual(impls.map(i => i.nome), ['impl_1', 'impl_6', 'maior_esforco']);
     assert.equal(impls[1].atual, true);
     assert.equal(impls[0].descricao, 'Default settings for Implementation.');
+    // Cortado no meio da escrita (falta de energia enquanto o Vivado salvava): só as runs inteiras, sem erro.
+    for (let n = 0; n <= xpr.length; n += 97) {
+        const parte = implsDoXpr(xpr.slice(0, n)).map(i => i.nome);
+        assert.deepEqual(parte, impls.map(i => i.nome).slice(0, parte.length));
+    }
 });
 
 test('vivado.log: etapas da síntese, da troca e da placa', () => {

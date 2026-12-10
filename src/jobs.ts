@@ -91,7 +91,13 @@ export class JobRunner implements vscode.Disposable {
 
     dispose() {
         clearInterval(this.timer);
-        for (const j of [...this.fila, ...this.ativos]) { this.cancelar(j); }
+        for (const j of [...this.fila]) { this.cancelar(j); }
+        // Janela fechando: mata a árvore já, e esperando. Um taskkill assíncrono é filho do host de extensões e
+        // morre junto com ele (Job Object do Node); o Windows mataria só o PowerShell, e o Vivado seguiria sozinho.
+        for (const j of this.ativos) {
+            j.cancelado = true;
+            if (j.proc?.pid) { cp.spawnSync('taskkill', ['/PID', String(j.proc.pid), '/T', '/F'], { windowsHide: true, timeout: 10000 }); }
+        }
         this.saida.dispose();
         this.problemas.gcc.dispose();
         this.problemas.xvlog.dispose();

@@ -670,6 +670,14 @@ lê com `lerExecucao` (`src/parse.ts`). Fixtures em `test/fixtures/execucoes/`.
 
 - **Sem `fim`:** o script ainda roda, ou o processo foi morto (`taskkill`): a extensão confere se o PID
   está vivo e mostra "interrompido".
+- **Script morto, Vivado vivo (órfão):** se o VS Code cai no meio de um job da extensão, o Windows mata
+  só o PowerShell do script (o Node o põe num Job Object com kill-on-close; os netos, `cmd` do
+  `vivado.bat` e `vivado.exe`, ficam de fora) e o Vivado segue sozinho, sem `fim` no registro e, no
+  `synth`, sem `resumo.txt` nem linha no `historico.csv`. A extensão acha o órfão pelo `ParentProcessId`
+  (o Windows guarda o PID do pai morto), mostra "Vivado órfão" e segura a fila até ele acabar. Num
+  `synth` com checkpoint novo, oferece "Refazer o resumo" (`synth.ps1 -Tag <tag> -ParseOnly`); enquanto
+  isso, o timing da base vem do `timing.rpt` da pasta. Ao fechar a janela normalmente, a extensão mata a
+  árvore antes de sair (`taskkill /T /F` síncrono), e não sobra órfão.
 - **Sem registro:** o `build_sw` chamado por `run_tb`/`trocar_programa`/`synth` (variável
   `RISCV_EXECUCAO_ANINHADA`, só durante a chamada), as consultas rápidas `run_tb -List`, `build_sw -List`,
   `synth -Compare` e `programar_placa -Detect -Rapido`.

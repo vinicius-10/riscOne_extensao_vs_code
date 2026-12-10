@@ -15,12 +15,17 @@ export interface JobTerminal {
     etapa?: string;
     ultimaAtividade: number;
     tamanhoLog?: number;
+    /**
+     * O script morreu (o VS Code fechou ou caiu no meio do job) e os processos que ele abriu seguem
+     * sozinhos: o Node põe o PowerShell num Job Object do Windows que mata só ele, e o Vivado (neto) fica.
+     */
+    orfaos?: number[];
 }
 
 export interface FimTerminal {
     script: string;
-    /** Sem `fim` no registro e o processo morreu: "interrompido". */
-    situacao: 'terminou' | 'interrompido';
+    /** Sem `fim` no registro e o processo morreu: "interrompido"; o Vivado órfão acabou: "orfao". */
+    situacao: 'terminou' | 'interrompido' | 'orfao';
     codigo?: number;
     segundos: number;
     fim: number;
@@ -32,12 +37,13 @@ const IDADE_MAXIMA_MS = 6 * 3600 * 1000;
 /** Sem nenhum processo filho por este tempo, o script parou (ex.: Ctrl+C num terminal que continua aberto). */
 const SEM_FILHOS_MS = 20 * 1000;
 
-const vivo = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-
 interface Conferencia {
-    /** O processo do PID é o do registro (criado antes do início) e ainda trabalha. */
+    /** O processo do PID é o do registro (criado antes do início) e ainda trabalha, ou deixou órfãos vivos. */
     ok: boolean;
     semFilhosDesde?: number;
+    orfaos?: number[];
+    /** O script morreu e não deixou nada rodando: não precisa conferir de novo. */
+    encerrado?: boolean;
 }
 
 export class Execucoes implements vscode.Disposable {
@@ -93,15 +99,18 @@ export class Execucoes implements vscode.Disposable {
         const agora: JobTerminal[] = [];
         const candidatos: [string, Execucao][] = [];
         for (const [arquivo, e0] of this.registros) {
-            if (e0.fim || proprios.has(e0.pid) || Date.now() - e0.inicio.getTime() > IDADE_MAXIMA_MS || !vivo(e0.pid)) { continue; }
+            if (e0.fim || proprios.has(e0.pid) || Date.now() - e0.inicio.getTime() > IDADE_MAXIMA_MS || this.conferidos.get(arquivo)?.encerrado) { continue; }
             this.ler(arquivo); // o fim pode ter chegado antes do aviso do watcher
             const e = this.registros.get(arquivo)!;
             if (e.fim) { continue; }
             candidatos.push([arquivo, e]);
-            // Só aparece (e segura a fila) depois que o Windows confirma que o PID ainda é o do script.
-            if (!this.conferidos.get(arquivo)?.ok) { continue; }
+            // Só aparece (e segura a fila) depois que o Windows confirma que o PID ainda é o do script, ou
+            // que o script morto deixou o Vivado rodando.
+            const c = this.conferidos.get(arquivo);
+            if (!c?.ok) { continue; }
             const r = antes.get(arquivo) ?? { arquivo, exec: e, ultimaAtividade: e.inicio.getTime() };
             r.exec = e;
+            r.orfaos = c.orfaos;
             this.lerEtapa(r);
             agora.push(r);
         }
@@ -112,9 +121,10 @@ export class Execucoes implements vscode.Disposable {
             const e = this.registros.get(arquivo) ?? r.exec;
             const fim = e.fim?.getTime() ?? Date.now();
             this.ultimo = {
-                script: e.script, situacao: e.fim ? 'terminou' : 'interrompido', codigo: e.codigo,
+                script: e.script, situacao: e.fim ? 'terminou' : r.orfaos ? 'orfao' : 'interrompido', codigo: e.codigo,
                 segundos: (fim - e.inicio.getTime()) / 1000, fim, log: e.log,
             };
+            if (!e.fim && r.orfaos) { this.avisarOrfao(e); }
             terminou = true;
         }
         this.rodando = agora;
@@ -128,7 +138,9 @@ export class Execucoes implements vscode.Disposable {
      * Confere os registros sem fim pelo Windows (um powershell só para todos, a cada 5 s enquanto houver
      * algum): o PID pode ter sido reusado por outro processo depois que o script morreu (criado depois
      * do início do registro), ou ser o terminal do usuário, vivo depois de um Ctrl+C (sem filhos por
-     * SEM_FILHOS_MS). Nos dois casos o registro deixa de contar como rodando.
+     * SEM_FILHOS_MS). Nos dois casos o registro deixa de contar como rodando. Script morto: os filhos que
+     * ele abriu e que seguem vivos (o Windows guarda o PID do pai) são órfãos e contam como rodando; o
+     * pai de um PID reusado não conta (filhos criados antes do início ou depois do processo novo).
      */
     private conferir(candidatos: [string, Execucao][]) {
         if (this.conferindo) { return; }
@@ -147,8 +159,13 @@ export class Execucoes implements vscode.Disposable {
                 for (const [arquivo, e] of candidatos) {
                     const proc = procs.find(([pid]) => pid === e.pid);
                     const c = this.conferidos.get(arquivo) ?? { ok: false };
-                    if (!proc || proc[2] > e.inicio.getTime() + 5000) {
-                        c.ok = false;
+                    const reusado = proc && proc[2] > e.inicio.getTime() + 5000 ? proc[2] : undefined;
+                    if (!proc || reusado) {
+                        const orfaos = procs.filter(([pid, pai, criado]) => pai === e.pid && pid !== e.pid &&
+                            criado >= e.inicio.getTime() - 1000 && (!reusado || criado < reusado)).map(([pid]) => pid);
+                        c.ok = orfaos.length > 0;
+                        c.orfaos = c.ok ? orfaos : undefined;
+                        c.encerrado = !c.ok;
                     } else if (procs.some(([pid, pai]) => pai === e.pid && pid !== e.pid)) {
                         c.ok = true; c.semFilhosDesde = undefined;
                     } else {
@@ -185,6 +202,13 @@ export class Execucoes implements vscode.Disposable {
      */
     async cancelar(r: JobTerminal) {
         const { script, pid } = r.exec;
+        if (r.orfaos) {
+            const ok = await vscode.window.showWarningMessage(`Encerrar o Vivado órfão de ${script}?`, {
+                modal: true, detail: `O VS Code fechou no meio do job e o Vivado seguiu sozinho (PID ${r.orfaos.join(', ')}). O resultado dele fica incompleto.`,
+            }, 'Encerrar');
+            if (ok) { r.orfaos.forEach(o => cp.spawn('taskkill', ['/PID', String(o), '/T', '/F'], { windowsHide: true })); }
+            return;
+        }
         const ok = await vscode.window.showWarningMessage(`Cancelar ${script}, rodado fora da extensão (PID ${pid})?`, {
             modal: true, detail: 'Os processos que ele abriu (o Vivado, o simulador) são encerrados e o script termina com erro. O terminal continua aberto.',
         }, 'Cancelar o job');
@@ -196,5 +220,22 @@ export class Execucoes implements vscode.Disposable {
                     cp.spawn('taskkill', ['/PID', filho, '/T', '/F'], { windowsHide: true });
                 }
             });
+    }
+
+    /** O Vivado órfão acabou. De um synth com checkpoint novo: a base saiu sem o resumo do script. */
+    private async avisarOrfao(e: Execucao) {
+        const pasta = e.script === 'synth' && e.log ? path.dirname(e.log) : undefined;
+        const dcp = pasta && path.join(pasta, 'top_core_routed.dcp');
+        const base = !!dcp && fs.existsSync(dcp) && fs.statSync(dcp).mtimeMs >= e.inicio.getTime();
+        const b = await vscode.window.showWarningMessage(
+            `${e.script} ${e.args.join(' ')}: o VS Code fechou no meio e o Vivado terminou sozinho, sem o script.` +
+            (base ? ' A base saiu, mas sem o resumo (timing, área e histórico).' : ''),
+            ...(base ? ['Refazer o resumo'] : []));
+        if (b) { await this.refazerResumo(path.basename(pasta!)); }
+    }
+
+    /** synth.ps1 -Tag <tag> -ParseOnly: relê os relatórios da pasta da tag e escreve o resumo.txt e o histórico. */
+    refazerResumo(tag: string) {
+        return this.jobs.run({ script: 'scripts/synth.ps1', args: ['-Tag', tag, '-ParseOnly'], vivado: false, ferramentas: [] });
     }
 }

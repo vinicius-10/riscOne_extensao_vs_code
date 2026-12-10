@@ -83,6 +83,7 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
         const padroes = [
             new vscode.RelativePattern(raiz, 'build/synth/*/top_core_routed.dcp'),
             new vscode.RelativePattern(raiz, 'build/{programa,synth}/*/top_core.bit'),
+            new vscode.RelativePattern(raiz, 'build/synth/*/resumo.txt'),
         ];
         const apps = pastaApps(raiz);
         if (apps) { padroes.push(new vscode.RelativePattern(apps, '{*,*/*}')); }
@@ -145,7 +146,7 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
                 label: `${j.nome} ${j.spec.args.join(' ')}`, description: jobs.fila.includes(j) ? 'na fila' : 'rodando', acao: () => jobs.cancelar(j),
             })),
             ...execucoes.rodando.map(r => ({
-                label: `${r.exec.script} ${r.exec.args.join(' ')}`, description: `fora da extensão, PID ${r.exec.pid}`, acao: () => execucoes.cancelar(r),
+                label: `${r.exec.script} ${r.exec.args.join(' ')}`, description: r.orfaos ? `Vivado órfão, PID ${r.orfaos.join(', ')}` : `fora da extensão, PID ${r.exec.pid}`, acao: () => execucoes.cancelar(r),
             })),
         ];
         if (!itens.length) { vscode.window.showInformationMessage('Nenhum job em andamento.'); return; }
@@ -174,7 +175,7 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
             itens.push({ label: `$(stop-circle) Cancelar ${j.nome} ${j.spec.args.join(' ')}`, description: jobs.fila.includes(j) ? 'na fila' : '', acao: () => jobs.cancelar(j) });
         }
         for (const r of term) {
-            itens.push({ label: `$(stop-circle) Cancelar ${r.exec.script} ${r.exec.args.join(' ')}…`, description: `fora da extensão, PID ${r.exec.pid}`, acao: () => execucoes.cancelar(r) });
+            itens.push({ label: `$(stop-circle) Cancelar ${r.exec.script} ${r.exec.args.join(' ')}…`, description: r.orfaos ? `Vivado órfão, PID ${r.orfaos.join(', ')}` : `fora da extensão, PID ${r.exec.pid}`, acao: () => execucoes.cancelar(r) });
         }
         const item = await vscode.window.showQuickPick(itens, { placeHolder: 'Job em andamento' });
         await item?.acao();

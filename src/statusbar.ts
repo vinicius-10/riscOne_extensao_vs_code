@@ -145,11 +145,12 @@ export class BarraDeStatus implements vscode.Disposable {
         if (n === 0) {
             const u = this.jobs.ultimo, t = this.terminal.ultimo;
             if (t && (!u || t.fim > u.fim)) {
-                const interrompido = t.situacao === 'interrompido';
+                const interrompido = t.situacao !== 'terminou';
                 it.text = `${interrompido ? '$(warning)' : t.codigo === 0 ? '$(check)' : '$(error)'} ${t.script} · terminal · ` +
-                    `${interrompido ? 'interrompido' : t.codigo === 0 ? duracao(t.segundos) : `código ${t.codigo}`}`;
+                    `${t.situacao === 'orfao' ? 'Vivado terminou sem o script' : interrompido ? 'interrompido' : t.codigo === 0 ? duracao(t.segundos) : `código ${t.codigo}`}`;
                 it.tooltip = `Último job rodado fora da extensão: ${t.script}, ` +
-                    `${interrompido ? 'interrompido (o processo acabou sem fechar o registro)' : `código ${t.codigo}`}, ` +
+                    `${t.situacao === 'orfao' ? 'o VS Code fechou no meio e o Vivado terminou sozinho (sem o resumo do script)'
+                        : interrompido ? 'interrompido (o processo acabou sem fechar o registro)' : `código ${t.codigo}`}, ` +
                     `${duracao(t.segundos)}, às ${new Date(t.fim).toLocaleTimeString('pt-BR')}${t.log ? '\nClique para abrir o vivado.log' : ''}`;
                 it.command = t.log ? { title: 'Abrir o log', command: 'vscode.open', arguments: [vscode.Uri.file(t.log)] } : undefined;
                 it.show();
@@ -167,7 +168,9 @@ export class BarraDeStatus implements vscode.Disposable {
         }
         const linhasTooltip = [
             ...this.jobs.ativos.map(j => `rodando: ${this.descricao(j)}`),
-            ...term.map(r => `rodando fora da extensão: ${this.descricaoTerminal(r)} (PID ${r.exec.pid}, ${r.exec.args.join(' ')})`),
+            ...term.map(r => r.orfaos
+                ? `Vivado órfão (o VS Code fechou no meio do job e ele seguiu sozinho): ${this.descricaoTerminal(r)} (PID ${r.orfaos.join(', ')}, ${r.exec.args.join(' ')})`
+                : `rodando fora da extensão: ${this.descricaoTerminal(r)} (PID ${r.exec.pid}, ${r.exec.args.join(' ')})`),
             ...this.jobs.fila.map(j => `na fila: ${j.nome} ${j.spec.args.join(' ')}`),
             '', 'Clique para ver o log, a saída ou cancelar',
         ];
@@ -201,7 +204,7 @@ export class BarraDeStatus implements vscode.Disposable {
     private descricaoTerminal(r: JobTerminal): string {
         const est = this.jobs.estimativa(r.exec.script);
         const tempo = duracao((Date.now() - r.exec.inicio.getTime()) / 1000) + (est ? ` / ${estimativaCurta(est)}` : '');
-        return [r.exec.script, r.etapa, tempo, 'terminal'].filter(x => x).join(' · ');
+        return [r.exec.script, r.etapa, tempo, r.orfaos ? 'Vivado órfão' : 'terminal'].filter(x => x).join(' · ');
     }
 
     /** "synth · route_design · 4:12 / ~7 min" */
