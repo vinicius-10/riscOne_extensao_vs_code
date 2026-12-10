@@ -1,8 +1,8 @@
 // Roteiro de integração, rodado dentro do VS Code (Extension Development Host) pelo
 // --extensionTestsPath, com a pasta do processador aberta. Roda scripts de verdade (segundos a ~2 min;
-// nenhuma síntese; nada é gravado na placa) e confere o executor de jobs (F1) e o estado do uso diário
-// (F2), os painéis (F3) e a integração com os scripts novos (F4). Relatório em $RISCV_RELATORIO;
-// RISCV_ETAPAS=f1, f2, f3 ou f4 roda só uma parte.
+// nada é gravado na placa) e confere o executor de jobs (F1) e o estado do uso diário (F2), os painéis
+// (F3) e a integração com os scripts novos (F4). Relatório em $RISCV_RELATORIO; RISCV_ETAPAS=f1, f2, f3
+// ou f4 roda só uma parte. A f5 (Nova base: uma síntese real de ~6 min) só roda quando pedida.
 // Uso: test/integracao/rodar.ps1 [-Etapas f2]
 import { strict as assert } from 'assert';
 import * as cp from 'child_process';
@@ -20,6 +20,14 @@ import { erroBuildSw, ocupacaoBuildSw, resultadoRunTb } from '../../src/parse';
 const relatorio: string[] = [];
 const anotar = (s: string) => { relatorio.push(s); console.log(s); };
 const esperar = (ms: number) => new Promise(r => setTimeout(r, ms));
+/** Espera a condição (de 200 em 200 ms) ou falha com a mensagem. */
+async function ate(cond: () => boolean, ms: number, msg: string) {
+    const t0 = Date.now();
+    while (!cond()) {
+        if (Date.now() - t0 > ms) { throw new Error(msg); }
+        await esperar(200);
+    }
+}
 /** RISCV_PAUSA=<s>: pausa entre as etapas e no fim, para olhar a barra de status e a saída. */
 const pausa = () => esperar(Number(process.env.RISCV_PAUSA ?? 0) * 1000);
 
@@ -65,7 +73,8 @@ export async function run(): Promise<void> {
     try {
         const ext = vscode.extensions.getExtension('vinicius-10.riscv-tcc')!;
         api = (await ext.activate()) as Api | undefined;
-        const parte = (p: string) => !process.env.RISCV_ETAPAS || process.env.RISCV_ETAPAS.split(',').includes(p);
+        const pedidas = process.env.RISCV_ETAPAS?.split(',').filter(p => p) ?? [];
+        const parte = (p: string) => pedidas.includes(p) || (!pedidas.length && p !== 'f5');
 
         await etapa('ativa com a pasta do processador', async () => {
             assert.ok(api, 'activate não devolveu o executor (raiz não encontrada?)');
@@ -75,6 +84,7 @@ export async function run(): Promise<void> {
         if (parte('f2')) { await f2(); }
         if (parte('f3')) { await f3(); }
         if (parte('f4')) { await f4(); }
+        if (parte('f5')) { await f5(); }
     } finally {
         if (process.env.RISCV_RELATORIO) { fs.writeFileSync(process.env.RISCV_RELATORIO, relatorio.join('\n') + '\n'); }
     }
@@ -281,14 +291,6 @@ export async function run(): Promise<void> {
         const raiz = vscode.workspace.workspaceFolders![0].uri.fsPath;
         const contrato = lerDescritor(fs.readFileSync(path.join(raiz, 'processador.json'), 'utf8')).descritor!.contrato;
         assert.ok(temRecurso(contrato, '1.4.0'), `a F4 precisa do contrato 1.4.0 (processador em ${contrato})`);
-        /** Espera a condição (de 200 em 200 ms) ou falha com a mensagem. */
-        const ate = async (cond: () => boolean, ms: number, msg: string) => {
-            const t0 = Date.now();
-            while (!cond()) {
-                if (Date.now() - t0 > ms) { throw new Error(msg); }
-                await esperar(200);
-            }
-        };
         const powershell = (args: string[]) => cp.spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ...args],
             { cwd: raiz, windowsHide: true, stdio: 'ignore' });
 
@@ -351,5 +353,48 @@ export async function run(): Promise<void> {
             anotar(`      job da extensão depois do de fora: código ${r.codigo}`);
             assert.ok([0, 3].includes(r.codigo));
         });
+    }
+
+    async function f5() {
+        const { jobs, estado, acoes } = api!;
+        const raiz = vscode.workspace.workspaceFolders![0].uri.fsPath;
+        const contrato = lerDescritor(fs.readFileSync(path.join(raiz, 'processador.json'), 'utf8')).descritor!.contrato;
+        assert.ok(temRecurso(contrato, '1.6.0'), `a F5 precisa do contrato 1.6.0 (processador em ${contrato})`);
+        const tag = 'integracao_f5';
+        const pasta = path.join(raiz, 'build', 'synth', tag);
+        const antes = estado.baseSelecionada;
+
+        try {
+            await etapa('nova base: synth.ps1 -Bitstream com leds (síntese real) e selecionada', async () => {
+                const inicio = Date.now();
+                const base = await acoes.criarBase('leds', tag, [], true);
+                assert.ok(base, `a base não saiu (último job: código ${jobs.ultimo?.codigo})`);
+                anotar(`      ${jobs.ultimo?.spec.args.join(' ')}: código ${jobs.ultimo?.codigo} em ${Math.round(jobs.ultimo!.segundos)} s; ` +
+                    `WNS ${base!.timing?.wns} ns`);
+                assert.deepEqual([base!.app, path.dirname(base!.bit!).toLowerCase()], ['leds', pasta.toLowerCase()]);
+                assert.ok(fs.statSync(base!.bit!).mtimeMs >= inicio && fs.existsSync(path.join(pasta, 'top_core_routed.dcp')));
+                assert.ok(base!.timing, 'timing lido do resumo.txt');
+                await ate(() => estado.baseSelecionada?.nome === tag && !!estado.baseSelecionada.bit, 5000, 'a base nova não ficou selecionada');
+            });
+
+            await etapa('comparação: a base nova com checkpoint entre as do synth.ps1', async () => {
+                const ls = linhasComparacao(raiz, estado.bases).filter(l => l.fonte === 'synth');
+                anotar(`      ${ls.filter(l => l.chave).length} tags do synth.ps1 com checkpoint`);
+                assert.ok(ls.find(l => l.nome === tag)?.chave, 'a tag nova aparece com checkpoint');
+            });
+
+            await etapa('gravar uma base sem .bit no disco: erro do programar_placa -Base, sem gravar', async () => {
+                const falsa = { ...estado.baseSelecionada!, nome: 'nao_existe_f5', bit: path.join(raiz, 'build', 'synth', 'nao_existe_f5', 'top_core.bit') };
+                const usb = await acoes.placaNoUsb();
+                if (usb?.codigo !== 0) { anotar('      pulada: a placa não está no USB (o aviso modal pararia o roteiro)'); return; }
+                await acoes.gravarBase(falsa);
+                assert.deepEqual(jobs.ultimo?.spec.args, ['-Base', 'nao_existe_f5']);
+                assert.equal(jobs.ultimo?.codigo, 1);
+                assert.ok(jobs.ultimo?.linhas.join(' ').includes('rode synth.ps1 -Tag nao_existe_f5 -Bitstream'));
+            });
+        } finally {
+            if (antes) { await estado.selecionarBase(antes); }
+            fs.rmSync(pasta, { recursive: true, force: true });
+        }
     }
 }

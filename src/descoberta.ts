@@ -11,6 +11,8 @@ export interface Base {
     dcp: string;
     /** resumo.txt (synth) ou relatório de timing roteado (gui). */
     relatorio: string;
+    /** top_core.bit da base (synth.ps1 -Bitstream, contrato 1.5.0), com o programa `app`. */
+    bit?: string;
     timing?: Timing;
     /** Programa nas memórias da base (app.txt; "placa" = .mem instalados). */
     app?: string;
@@ -73,8 +75,10 @@ export function descobrirBases(raiz: string, xpr: string | undefined): Base[] {
         if (!fs.existsSync(dcp)) { continue; }
         const relatorio = path.join(pasta, 'resumo.txt');
         const etapas = etapasTcl(ler(path.join(pasta, 'run.tcl')));
+        const bit = path.join(pasta, 'top_core.bit');
         bases.push({
             fonte: 'synth', nome, dcp, relatorio, etapas,
+            bit: fs.existsSync(bit) ? bit : undefined,
             timing: timingDoResumo(ler(relatorio)),
             app: ler(path.join(pasta, 'app.txt')).trim() || undefined,
             diretivas: resumoDiretivas(etapas),

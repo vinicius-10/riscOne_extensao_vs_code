@@ -1,19 +1,28 @@
 // Ações do dia a dia sobre um programa: compilar (F, G), gerar o bitstream com a base selecionada,
-// a ação composta "Programa → placa" e gravar um .bit (com os avisos de I), e a placa pelo -Detect (U parte 1)
-// e pelo USB (-Detect -Rapido, U parte 2).
+// a ação composta "Programa → placa" e gravar um .bit (com os avisos de I), a placa pelo -Detect (U parte 1)
+// e pelo USB (-Detect -Rapido, U parte 2), e a "Nova base" pelo synth.ps1, com ou sem o .bit (F5).
 // Quem compila por dentro (trocar_programa, tb_program) é precedido de um build_sw: dá a mensagem clara
 // quando o programa não cabe, manda os erros do gcc para Problemas e atualiza a ocupação (1–2 s a mais).
 import * as cp from 'child_process';
+import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { buscarBase } from './busca';
-import { Base, maisRecente, memDe, pastaMemInstalados } from './descoberta';
+import { Base, descobrirBases, maisRecente, memDe, pastaMemInstalados } from './descoberta';
 import { Estado } from './estado';
 import { ambiente, projetoVivado } from './config';
 import { temRecurso } from './descritor';
-import { JobResult, JobRunner } from './jobs';
+import { estimativaCurta, JobResult, JobRunner } from './jobs';
 import { decodificarCp850, erroBuildSw, erroPowerShell, linhas, Ocupacao, ocupacaoBuildSw, ResultadoPlaca, resultadoPlaca, resultadoTroca } from './parse';
-import { dataCurta, textoOcupacao } from './textos';
+import { dataCurta, textoOcupacao, textoTiming } from './textos';
+
+/** Presets de diretivas da "Nova base" (parâmetros do synth.ps1, FLUXO §5). */
+const PRESETS = [
+    { id: 'padrao', nome: 'Padrão', detalhe: 'diretivas padrão do Vivado (o mais rápido)', args: [] },
+    { id: 'explore', nome: 'Explore', detalhe: 'place e route com -directive Explore', args: ['-PlaceDirective', 'Explore', '-RouteDirective', 'Explore'] },
+    { id: 'explore_physopt', nome: 'Explore + phys_opt', detalhe: 'Explore e phys_opt_design depois do place (replica sinais de fanout alto)', args: ['-PlaceDirective', 'Explore', '-RouteDirective', 'Explore', '-PhysOpt'] },
+    { id: 'max', nome: 'Esforço máximo', detalhe: '-MaxEffort: opt ExploreWithRemap, place/phys_opt/route Explore e phys_opt depois do route (o mais lento)', args: ['-MaxEffort'] },
+];
 
 export class Acoes {
     private usbRodando = false;
@@ -155,6 +164,77 @@ export class Acoes {
             }
         }
         await this.gravar(['-Bit', arquivo], `Gravar ${path.relative(this.raiz, arquivo)}`);
+    }
+
+    /** "Nova base" (F5): escolhe o preset, o nome e se gera o .bit; roda a síntese e oferece os próximos passos. */
+    async novaBase(app: string) {
+        const titulo = `Nova base com ${app} (synth.ps1)`;
+        const preset = await vscode.window.showQuickPick(
+            PRESETS.map(p => ({ label: p.nome, description: p.args.join(' ') || 'sem diretivas', detail: p.detalhe, p })),
+            { title: titulo, placeHolder: 'Diretivas do Vivado' });
+        if (!preset) { return; }
+        const synth = path.join(this.raiz, 'build', 'synth');
+        const tag = await vscode.window.showInputBox({
+            title: titulo, prompt: 'Nome da base (tag): vira a pasta build/synth/<tag>', value: `${app}_${preset.p.id}`,
+            validateInput: t => !/^[A-Za-z0-9_.-]+$/.test(t) ? 'Use só letras, números, "_", "." e "-".'
+                : fs.existsSync(path.join(synth, t)) ? { message: `build/synth/${t} já existe: a pasta será apagada e refeita.`, severity: vscode.InputBoxValidationSeverity.Warning }
+                : undefined,
+        });
+        if (!tag) { return; }
+        let bitstream = false;
+        if (temRecurso(this.contrato(), '1.5.0')) {
+            const q = await vscode.window.showQuickPick([
+                { label: 'Base e .bit', description: '-Bitstream', detail: `também grava top_core.bit com ${app}, pronto para a placa (alguns segundos a mais)`, bit: true },
+                { label: 'Só a base', description: '-SaveDcp', detail: 'só o checkpoint, para trocar o programa depois', bit: false },
+            ], { title: titulo, placeHolder: 'Gerar também o .bit?' });
+            if (!q) { return; }
+            bitstream = q.bit;
+        }
+        const est = this.jobs.estimativa('synth');
+        vscode.window.setStatusBarMessage(`$(sync~spin) Nova base ${tag}: síntese e implementação (${est ? estimativaCurta(est) : 'alguns minutos'})`, 5000);
+        const base = await this.criarBase(app, tag, preset.p.args, bitstream);
+        if (!base) { return; }
+        const botoes = [...(base.bit ? ['Gravar na placa'] : []), 'Comparar bases'];
+        const esc = base.timing && base.timing.wns < 0
+            ? await vscode.window.showWarningMessage(`Base ${tag} criada e selecionada, mas o timing não fecha (${textoTiming(base.timing)}): ` +
+                'a placa pode não funcionar no clock do projeto.', ...botoes)
+            : await vscode.window.showInformationMessage(`Base ${tag} criada e selecionada (${textoTiming(base.timing)})` +
+                `${base.bit ? `, com o .bit de ${app}` : ''}.`, ...botoes);
+        if (esc === 'Gravar na placa') { await this.gravarBase(base); }
+        else if (esc === 'Comparar bases') { await vscode.commands.executeCommand('riscv.compararBases'); }
+    }
+
+    /**
+     * build_sw e depois synth.ps1 -Tag <tag> -App <app> -SaveDcp|-Bitstream [diretivas]. O timing violado
+     * (código 1) ainda dá base (e .bit). Devolve a base nova, já selecionada, ou undefined se não saiu
+     * checkpoint novo.
+     */
+    async criarBase(app: string, tag: string, diretivas: string[], bitstream: boolean): Promise<Base | undefined> {
+        if (!(await this.compilar(app))) { return undefined; }
+        const inicio = Date.now();
+        const r = await this.jobs.run({
+            script: 'scripts/synth.ps1', args: ['-Tag', tag, '-App', app, bitstream ? '-Bitstream' : '-SaveDcp', ...diretivas],
+            vivado: true, ferramentas: ['vivado', 'gcc'], log: `build/synth/${tag}/vivado.log`,
+        });
+        const texto = r.linhas.join('\n');
+        const erro = erroPowerShell(texto);
+        const base = descobrirBases(this.raiz, undefined).find(b => b.nome === tag);
+        if (r.codigo < 0 || r.codigo > 1 || erro || !base || base.data.getTime() < inicio - 2000 || (bitstream && !base.bit)) {
+            this.falhou(`Nova base ${tag}`, r, erro ?? linhas(texto).find(l => /nao gerou|ERROR:/.test(l))?.trim()
+                ?? (r.codigo === 2 ? 'o Vivado falhou (ver a saída)' : undefined));
+            return undefined;
+        }
+        await this.estado.selecionarBase(base);
+        return base;
+    }
+
+    /** Grava o .bit de uma base do synth.ps1 -Bitstream (programar_placa -Base, contrato 1.6.0). */
+    async gravarBase(base: Base) {
+        if (!base.bit) {
+            vscode.window.showWarningMessage(`A base ${base.nome} não tem .bit: crie a base de novo com "Base e .bit" ou use "Programa → placa".`);
+            return;
+        }
+        await this.gravar(temRecurso(this.contrato(), '1.6.0') ? ['-Base', base.nome] : ['-Bit', base.bit], `Gravar ${base.nome} (${base.app ?? '?'})`);
     }
 
     /** programar_placa e o estado da placa (0 gravada, 3 sem placa). Antes, a placa no USB (I, U parte 2). */

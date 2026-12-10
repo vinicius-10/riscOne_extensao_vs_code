@@ -76,7 +76,7 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
         vigias.forEach(v => v.dispose());
         const padroes = [
             new vscode.RelativePattern(raiz, 'build/synth/*/top_core_routed.dcp'),
-            new vscode.RelativePattern(raiz, 'build/programa/*/top_core.bit'),
+            new vscode.RelativePattern(raiz, 'build/{programa,synth}/*/top_core.bit'),
         ];
         const apps = pastaApps(raiz);
         if (apps) { padroes.push(new vscode.RelativePattern(apps, '*')); }
@@ -211,6 +211,8 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
     reg('riscv.fixarBase', (x: Base | No) => estado.alternarFixa(baseDe(x)));
     reg('riscv.desafixarBase', (x: Base | No) => estado.alternarFixa(baseDe(x)));
     reg('riscv.compararBases', () => comparacao.abrir());
+    reg('riscv.novaBase', comApp(app => acoes.novaBase(app)));
+    reg('riscv.gravarBase', (x: Base | No) => acoes.gravarBase(baseDe(x)));
     reg('riscv.abrirRelatorioBase', (x: Base | No) => vscode.window.showTextDocument(vscode.Uri.file(baseDe(x).relatorio)));
 
     // Placa (U): pelo JTAG ao clicar; pelo USB de tempos em tempos no modo Placa, com a janela em foco

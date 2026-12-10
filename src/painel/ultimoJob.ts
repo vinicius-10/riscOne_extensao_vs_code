@@ -5,8 +5,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { duracao, JobRunner, UltimoJob } from '../jobs';
-import { erroBuildSw, erroPowerShell, ocupacaoBuildSw, resultadoPlaca, resultadoRunTb, resultadoTroca } from '../parse';
-import { porcentagens, textoOcupacaoLongo } from '../textos';
+import { erroBuildSw, erroPowerShell, ocupacaoBuildSw, resultadoPlaca, resultadoRunTb, resultadoTroca, timingDoResumo } from '../parse';
+import { porcentagens, textoOcupacaoLongo, textoTiming } from '../textos';
 import { esc, msg, pagina } from './comum';
 
 export class PainelUltimoJob implements vscode.Disposable {
@@ -96,6 +96,15 @@ ${fs.existsSync(lst) ? `<a ${msg({ tipo: 'abrir', arquivo: lst })}>Abrir o disas
             const falha = u.codigo !== 0 && !u.cancelado
                 ? u.linhas.filter(l => /base nao bate|ERROR|CRITICAL|^\s+\| /.test(l)).slice(0, 12).join('\n') : '';
             return `<h2>Troca de programa</h2>${itens.map(i => `<div>${i}</div>`).join('')}${falha ? `<pre class="erro">${esc(falha)}</pre>` : ''}`;
+        }
+        if (u.nome === 'synth') {
+            const t = timingDoResumo(texto);
+            const bit = resultadoTroca(texto).bitstream;
+            const itens = [
+                t && `<span class="${t.wns >= 0 ? 'ok' : 'aviso'}">${esc(textoTiming(t))}</span>${t.wns < 0 ? ' (o timing não fecha no clock do projeto)' : ''}`,
+                bit && `Bitstream: <code>${esc(path.relative(this.raiz, bit))}</code> <button ${msg({ tipo: 'gravar', arquivo: bit })}>Gravar na placa</button>`,
+            ].filter(x => x);
+            return itens.length ? `<h2>Síntese e implementação</h2>${itens.map(i => `<div>${i}</div>`).join('')}` : '';
         }
         if (u.nome === 'programar_placa') {
             const p = resultadoPlaca(texto);

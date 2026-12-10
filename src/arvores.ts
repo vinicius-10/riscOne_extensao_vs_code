@@ -107,11 +107,12 @@ export function arvoreBases(estado: Estado): Arvore {
         const t = new vscode.MarkdownString(`**${b.nome}** (${b.fonte === 'synth' ? 'synth.ps1, -Base' : 'implementação da GUI, -Run'})\n\n`);
         t.appendMarkdown(`- ${textoTiming(b.timing)}\n- ${b.estrategia ? `estratégia ${b.estrategia}; ` : ''}${b.diretivas}\n`);
         t.appendMarkdown(`- programa nas memórias: ${b.app ?? '?'}\n- checkpoint de ${dataCurta(b.data)}`);
+        if (b.bit) { t.appendMarkdown(`\n- .bit pronto (com ${b.app ?? '?'}): grava direto pelo menu`); }
         if (b.atualNaGui) { t.appendMarkdown('\n- implementação ativa na GUI'); }
         return no(b.nome, {
             base: b,
             id: `${grupo}:${chaveBase(b)}`,
-            contextValue: estado.fixada(b) ? 'baseFixada' : 'base',
+            contextValue: (estado.fixada(b) ? 'baseFixada' : 'base') + (b.bit ? '.bit' : ''),
             description: `${textoTiming(b.timing)} · ${dataCurta(b.data)}`,
             iconPath: new vscode.ThemeIcon(b.fonte === 'synth' ? 'package' : 'layers', b.timing && b.timing.wns < 0 ? new vscode.ThemeColor('testing.iconFailed') : undefined),
             tooltip: t,

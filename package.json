@@ -115,6 +115,18 @@
         "icon": "$(graph)"
       },
       {
+        "command": "riscv.novaBase",
+        "title": "Nova base (síntese e implementação)…",
+        "category": "RISC-V",
+        "icon": "$(add)"
+      },
+      {
+        "command": "riscv.gravarBase",
+        "title": "Gravar o .bit desta base na placa",
+        "category": "RISC-V",
+        "icon": "$(zap)"
+      },
+      {
         "command": "riscv.detectarPlaca",
         "title": "Detectar placa (JTAG)",
         "category": "RISC-V",
@@ -343,6 +355,14 @@
           "when": "false"
         },
         {
+          "command": "riscv.novaBase",
+          "when": "riscv.ativo"
+        },
+        {
+          "command": "riscv.gravarBase",
+          "when": "false"
+        },
+        {
           "command": "riscv.detectarPlaca",
           "when": "riscv.ativo"
         },
@@ -414,6 +434,11 @@
           "group": "1_mais@2"
         },
         {
+          "command": "riscv.novaBase",
+          "when": "view == riscv.bases",
+          "group": "navigation@0"
+        },
+        {
           "command": "riscv.compararBases",
           "when": "view == riscv.bases",
           "group": "navigation@0"
@@ -482,18 +507,28 @@
         },
         {
           "command": "riscv.fixarBase",
-          "when": "view == riscv.bases && viewItem == base",
+          "when": "view == riscv.bases && viewItem =~ /^base(\\.bit)?$/",
           "group": "inline@2"
         },
         {
           "command": "riscv.desafixarBase",
-          "when": "view == riscv.bases && viewItem == baseFixada",
+          "when": "view == riscv.bases && viewItem =~ /^baseFixada/",
           "group": "inline@2"
         },
         {
           "command": "riscv.abrirRelatorioBase",
           "when": "view == riscv.bases && viewItem =~ /^base/",
           "group": "1_base@1"
+        },
+        {
+          "command": "riscv.gravarBase",
+          "when": "view == riscv.bases && viewItem =~ /\\.bit$/",
+          "group": "1_base@2"
+        },
+        {
+          "command": "riscv.novaBase",
+          "when": "view == riscv.programas && viewItem == app",
+          "group": "2_vivado@3"
         }
       ]
     }
