@@ -2,7 +2,8 @@
 // --extensionTestsPath, com a pasta do processador aberta. Roda scripts de verdade (segundos a ~2 min;
 // nada é gravado na placa) e confere o executor de jobs (F1) e o estado do uso diário (F2), os painéis
 // (F3) e a integração com os scripts novos (F4). Relatório em $RISCV_RELATORIO; RISCV_ETAPAS=f1, f2, f3
-// ou f4 roda só uma parte. A f5 (Nova base: uma síntese real de ~6 min) só roda quando pedida.
+// ou f4 roda só uma parte. A f5 (Nova base: uma síntese real de ~6 min) e a f6 (implementações da GUI
+// rodadas pela extensão, em lote e pela ponte numa GUI aberta aqui: ~20 min) só rodam quando pedidas.
 // Uso: test/integracao/rodar.ps1 [-Etapas f2]
 import { strict as assert } from 'assert';
 import * as cp from 'child_process';
@@ -15,7 +16,9 @@ import { lerDescritor, temRecurso } from '../../src/descritor';
 import type { Api } from '../../src/extension';
 import type { JobSpec } from '../../src/jobs';
 import { linhasComparacao } from '../../src/painel/comparacao';
-import { erroBuildSw, ocupacaoBuildSw, resultadoRunTb } from '../../src/parse';
+import { ambiente, projetoVivado } from '../../src/config';
+import { erroBuildSw, ocupacaoBuildSw, respostaPonte, resultadoLote, resultadoRunTb } from '../../src/parse';
+import { BATIMENTO_FRESCO_MS, caminhoDaRun, ehGui, lerBatimentos, pastaPonte, pedir, processosDaRun, processosVivado } from '../../src/ponte';
 
 const relatorio: string[] = [];
 const anotar = (s: string) => { relatorio.push(s); console.log(s); };
@@ -74,7 +77,7 @@ export async function run(): Promise<void> {
         const ext = vscode.extensions.getExtension('vinicius-10.riscv-tcc')!;
         api = (await ext.activate()) as Api | undefined;
         const pedidas = process.env.RISCV_ETAPAS?.split(',').filter(p => p) ?? [];
-        const parte = (p: string) => pedidas.includes(p) || (!pedidas.length && p !== 'f5');
+        const parte = (p: string) => pedidas.includes(p) || (!pedidas.length && !['f5', 'f6'].includes(p));
 
         await etapa('ativa com a pasta do processador', async () => {
             assert.ok(api, 'activate não devolveu o executor (raiz não encontrada?)');
@@ -85,6 +88,7 @@ export async function run(): Promise<void> {
         if (parte('f3')) { await f3(); }
         if (parte('f4')) { await f4(); }
         if (parte('f5')) { await f5(); }
+        if (parte('f6')) { await f6(); }
     } finally {
         if (process.env.RISCV_RELATORIO) { fs.writeFileSync(process.env.RISCV_RELATORIO, relatorio.join('\n') + '\n'); }
     }
@@ -396,6 +400,214 @@ export async function run(): Promise<void> {
         } finally {
             if (antes) { await estado.selecionarBase(antes); }
             fs.rmSync(pasta, { recursive: true, force: true });
+        }
+    }
+    /**
+     * Implementações da GUI rodadas pela extensão (rodarImplGui), com o Vivado de verdade. Com a GUI
+     * fechada: lote com o Vivado ocupado (recusa), lote até o fim, lote cancelado no meio (sem órfãos) e
+     * rodado de novo. Depois abre uma GUI com a ponte (processo deste roteiro, fechado no fim): sem ponte
+     * ainda (recusa), run pela ponte até o fim e run morta por fora no meio. Runs rápidas por padrão
+     * (RISCV_IMPL_LOTE, RISCV_IMPL_CANCELAR, RISCV_IMPL_PONTE). Nunca força o synth_1 desatualizado.
+     */
+    async function f6() {
+        const { jobs, estado, acoes } = api!;
+        const raiz = vscode.workspace.workspaceFolders![0].uri.fsPath;
+        const xpr = projetoVivado(raiz)!;
+        const raizPonte = path.dirname(path.dirname(xpr));
+        const runLote = process.env.RISCV_IMPL_LOTE ?? 'impl_33';
+        const runCancelar = process.env.RISCV_IMPL_CANCELAR ?? 'impl_9';
+        const runPonte = process.env.RISCV_IMPL_PONTE ?? 'impl_20';
+        const t0 = Date.now();
+        // Synth desatualizado: não força (rodaria o synth_1 de novo e resetaria as outras implementações).
+        let synthDesatualizado = false;
+        (acoes as unknown as { confirmarSynth: () => Promise<boolean> }).confirmarSynth = async () => { synthDesatualizado = true; return false; };
+        // Mensagens da extensão: anotadas e respondidas sem botão (nada fica esperando um clique).
+        const msgs: string[] = [];
+        const w = vscode.window as unknown as Record<string, unknown>;
+        const nomes = ['showInformationMessage', 'showWarningMessage', 'showErrorMessage'];
+        const originais = nomes.map(n => w[n]);
+        try {
+            for (const n of nomes) { w[n] = (texto: string) => { msgs.push(`${n.slice(4, -7)}: ${texto}`); return Promise.resolve(undefined); }; }
+        } catch { /* objeto congelado: segue sem anotar */ }
+        anotar(`      mensagens ${w.showWarningMessage === originais[1] ? 'NÃO ' : ''}capturadas`);
+        const novas = (desde: number) => msgs.slice(desde).join(' | ') || '(nenhuma)';
+
+        /**
+         * Processos do Vivado abertos por esta f6: criados depois do início, com o projeto, o rodar_run ou
+         * a ponte na linha de comando, ou filhos de um deles (o vrs.exe da GUI). Os PIDs ficam guardados
+         * para achar os filhos depois que o pai morre. Os de outra sessão (worktrees) ficam de fora.
+         */
+        const nossos = new Set<number>();
+        const meus = () => {
+            const saida = cp.execFileSync('powershell.exe', ['-NoProfile', '-Command',
+                '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process | ' +
+                'ForEach-Object { "$($_.ProcessId)`t$($_.ParentProcessId)`t$($_.CreationDate.ToString(\'o\'))`t$($_.Name)`t$($_.CommandLine)" }'],
+                { encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+            const procs = saida.split(/\r?\n/).filter(l => l.trim()).map(l => {
+                const [pid, pai, criado, nome, ...linha] = l.split('\t');
+                return { pid: Number(pid), pai: Number(pai), criado: Date.parse(criado), nome, linha: linha.join('\t') };
+            }).filter(p => p.criado >= t0 && !/worktrees/i.test(p.linha));
+            const marca = /processador_riscV\.(xpr|runs)|rodar_run|ponte_vivado/i;
+            for (let mudou = true; mudou;) {
+                mudou = false;
+                for (const p of procs) {
+                    if (!nossos.has(p.pid) && (nossos.has(p.pai) || (/^(vivado|vrs|cmd|cscript)\.exe$/i.test(p.nome) && marca.test(p.linha)))) { nossos.add(p.pid); mudou = true; }
+                }
+            }
+            return procs.filter(p => nossos.has(p.pid) && /^(vivado|vrs|cmd|cscript|loader)\.exe$/i.test(p.nome));
+        };
+        const daRun = async (run: string) => processosDaRun(await processosVivado(), xpr, run);
+        /** rodarImplGui com espião: caminho e etapas vistos, e um limite de tempo. */
+        async function rodar(run: string, minutos: number) {
+            const vistos = new Set<string>();
+            const espiar = setInterval(() => {
+                const r = estado.rodandoImpl;
+                if (r) { vistos.add(`${r.via}${r.etapa ? ':' + r.etapa : ''}`); }
+            }, 500);
+            let limite: NodeJS.Timeout | undefined;
+            try {
+                const base = await Promise.race([acoes.rodarImplGui(run),
+                    new Promise<never>((_, falhar) => { limite = setTimeout(() => falhar(new Error(`${run} não terminou em ${minutos} min`)), minutos * 60000); })]);
+                return { base, vistos: [...vistos] };
+            } finally { clearInterval(espiar); clearTimeout(limite); }
+        }
+        const conferirBase = (run: string, base: Awaited<ReturnType<typeof acoes.rodarImplGui>>, inicio: number) => {
+            assert.ok(base, `${run} não virou base${synthDesatualizado ? ' (synth_1 desatualizado: não forçado)' : ''}; mensagens: ${novas(0)}`);
+            assert.deepEqual([base!.fonte, base!.nome], ['gui', run]);
+            assert.ok(base!.data.getTime() >= inicio - 2000, 'checkpoint de antes da execução');
+            assert.equal(estado.rodandoImpl, undefined, 'o "Rodando" ficou na árvore');
+            anotar(`      ${run}: WNS ${base!.timing?.wns} ns`);
+        };
+
+        let gui: cp.ChildProcess | undefined;
+        try {
+            await etapa('f6: GUI fechada e nenhuma run de teste rodando (pré-condição)', async () => {
+                const procs = await processosVivado();
+                assert.deepEqual(procs.filter(ehGui).map(p => p.pid), [], 'feche a GUI do Vivado antes da f6');
+                for (const r of [runLote, runCancelar, runPonte]) { assert.deepEqual(processosDaRun(procs, xpr, r), [], `${r} já está rodando`); }
+                assert.equal(caminhoDaRun(procs, lerBatimentos(raizPonte), xpr, runLote, Date.now()).tipo, 'lote');
+            });
+
+            await etapa('lote com um job do Vivado rodando: recusa, sem entrar na fila', async () => {
+                const m = msgs.length;
+                const detectar = jobs.run(detect);
+                await ate(() => jobs.ativos.some(j => j.spec.vivado), 10000, 'o -Detect não começou');
+                const base = await acoes.rodarImplGui(runLote);
+                assert.equal(base, undefined);
+                assert.equal(estado.rodandoImpl, undefined);
+                assert.ok(!jobs.fila.length && jobs.ativos.length === 1, 'entrou na fila');
+                anotar(`      ${novas(m)}`);
+                assert.ok(msgs.slice(m).some(x => x.includes('ocupado')), 'sem o aviso de ocupado');
+                await detectar;
+            });
+
+            await etapa(`lote: ${runLote} roda num Vivado em lote e vira base`, async () => {
+                const m = msgs.length, inicio = Date.now();
+                const { base, vistos } = await rodar(runLote, 20);
+                anotar(`      vistos: ${vistos.join(', ')}; ${novas(m)}`);
+                conferirBase(runLote, base, inicio);
+                const u = jobs.ultimo!;
+                assert.ok(path.isAbsolute(u.spec.script) && u.spec.script.endsWith(path.join('tcl', 'rodar_run.ps1')));
+                assert.equal(resultadoLote(u.linhas)?.ok, true, `sem RESULTADO ok na saída (código ${u.codigo})`);
+                anotar(`      job: código ${u.codigo} em ${Math.round(u.segundos)} s; ${u.linhas.filter(l => l.startsWith('RESULTADO')).join(' ')}`);
+                assert.ok(vistos.some(v => v.startsWith('lote:')), 'a etapa da run não apareceu');
+                assert.deepEqual(await daRun(runLote), []);
+            });
+
+            await etapa(`lote cancelado no meio (${runCancelar}): sem Vivado nem runme órfão`, async () => {
+                const m = msgs.length;
+                const p = acoes.rodarImplGui(runCancelar);
+                await ate(() => estado.rodandoImpl?.etapa?.startsWith('place') === true || (estado.rodandoImpl?.etapa ?? '').startsWith('phys'), 10 * 60000,
+                    'a run não chegou ao place');
+                const antes = await daRun(runCancelar);
+                anotar(`      no place: runme ${antes.map(x => `${x.pid} ${x.nome}`).join(', ')}; meus: ${meus().map(x => `${x.pid} ${x.nome}`).join(', ')}`);
+                jobs.cancelar(jobs.ativos.find(j => j.spec.vivado)!);
+                assert.equal(await p, undefined);
+                await esperar(10000);
+                const sobra = await daRun(runCancelar);
+                const outros = meus().filter(x => !sobra.some(s => s.pid === x.pid));
+                anotar(`      ${novas(m)}; depois de 10 s: runme ${sobra.map(x => x.pid).join(', ') || 'nenhum'}; ` +
+                    `meus: ${outros.map(x => `${x.pid} ${x.nome}`).join(', ') || 'nenhum'}`);
+                for (const x of [...sobra, ...outros]) { cp.spawnSync('taskkill', ['/T', '/F', '/PID', String(x.pid)], { windowsHide: true }); }
+                assert.deepEqual(sobra.map(x => x.pid), [], 'o runme da run sobrou depois do cancelar');
+                assert.deepEqual(outros.map(x => `${x.pid} ${x.nome}`), [], 'Vivado do lote sobrou depois do cancelar');
+                assert.ok(msgs.slice(m).some(x => x.includes('cancelado')), 'sem o aviso de cancelado');
+            });
+
+            await etapa(`lote de novo depois do cancelar (${runCancelar}): reseta e roda até o fim`, async () => {
+                const m = msgs.length, inicio = Date.now();
+                const { base, vistos } = await rodar(runCancelar, 20);
+                anotar(`      vistos: ${vistos.slice(0, 3).join(', ')}…; ${novas(m)}`);
+                conferirBase(runCancelar, base, inicio);
+            });
+
+            const pasta = path.join(raiz, 'build', 'ponte_vivado', 'gui');
+            fs.mkdirSync(pasta, { recursive: true });
+            const bin = ambiente(raiz).VIVADO_BIN!;
+            const ponteTcl = path.join(__dirname, '..', '..', '..', 'tcl', 'ponte_vivado.tcl').replace(/\\/g, '/');
+
+            await etapa('GUI abrindo, ainda sem a ponte: recusa (gui_sem_ponte), não roda em lote', async () => {
+                gui = cp.spawn('cmd.exe', ['/c', path.join(bin, 'vivado.bat'), '-mode', 'gui', '-nojournal', '-nolog', '-source', ponteTcl, xpr.replace(/\\/g, '/')],
+                    { cwd: pasta, detached: true, stdio: 'ignore', windowsHide: false });
+                anotar(`      GUI aberta pelo roteiro: cmd ${gui.pid}`);
+                nossos.add(gui.pid!);
+                let c: ReturnType<typeof caminhoDaRun> | undefined;
+                const t = Date.now();
+                while (Date.now() - t < 120000) {
+                    const procs = await processosVivado();
+                    if (procs.some(ehGui)) { c = caminhoDaRun(procs, lerBatimentos(raizPonte), xpr, runPonte, Date.now()); break; }
+                    await esperar(500);
+                }
+                anotar(`      caminho com a GUI abrindo: ${JSON.stringify(c)}`);
+                assert.equal(c?.tipo === 'recusa' && c.motivo, 'gui_sem_ponte');
+            });
+
+            await etapa('GUI com a ponte: batimento fresco do projeto, caminho = ponte', async () => {
+                await ate(() => lerBatimentos(raizPonte).some(b => Date.now() - b.hora <= BATIMENTO_FRESCO_MS), 5 * 60000, 'a ponte não deu batimento');
+                const c = caminhoDaRun(await processosVivado(), lerBatimentos(raizPonte), xpr, runPonte, Date.now());
+                assert.equal(c.tipo, 'ponte', JSON.stringify(c));
+                const r = await pedir(raizPonte, `estado ${runPonte}`);
+                anotar(`      ${r.texto?.trim().replace(/\r?\n/g, ' | ')}`);
+            });
+
+            await etapa(`ponte: ${runPonte} roda na GUI e vira base`, async () => {
+                const m = msgs.length, inicio = Date.now();
+                const { base, vistos } = await rodar(runPonte, 30);
+                anotar(`      vistos: ${vistos.slice(0, 4).join(', ')}…; ${novas(m)}`);
+                conferirBase(runPonte, base, inicio);
+                assert.ok(vistos.every(v => v.startsWith('ponte')), 'não foi pela ponte');
+            });
+
+            await etapa(`ponte: run morta por fora no meio (${runLote}): a extensão percebe e solta`, async () => {
+                const m = msgs.length;
+                const p = rodar(runLote, 8);
+                await ate(() => estado.rodandoImpl?.via === 'ponte', 30000, 'não foi pela ponte');
+                let pids: number[] = [];
+                const t = Date.now();
+                while (!pids.length && Date.now() - t < 3 * 60000) { pids = (await daRun(runLote)).map(x => x.pid); await esperar(1000); }
+                assert.ok(pids.length, 'o runme não apareceu');
+                await esperar(30000);
+                anotar(`      meus antes de matar: ${meus().map(x => `${x.pid} ${x.nome}`).join(', ')}`);
+                const arvore = (await daRun(runLote)).map(x => x.pid);
+                for (const pid of arvore) { cp.spawnSync('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true }); }
+                const morte = Date.now();
+                const { base } = await p;
+                anotar(`      matei ${arvore.join(', ')}; a extensão soltou em ${Math.round((Date.now() - morte) / 1000)} s; ${novas(m)}`);
+                assert.equal(base, undefined);
+                assert.equal(estado.rodandoImpl, undefined);
+                assert.ok(msgs.slice(m).some(x => /parou|falhou/.test(x)), 'sem aviso de que a run parou');
+                const r = await pedir(raizPonte, `estado ${runLote}`);
+                anotar(`      a GUI depois: ${r.texto?.trim().replace(/\r?\n/g, ' | ')}`);
+                const status = respostaPonte(r.texto ?? '').runs.find(x => x.run === runLote)?.status;
+                anotar(`      status na GUI: ${status}`);
+            });
+        } finally {
+            for (let i = 0; i < nomes.length; i++) { try { w[nomes[i]] = originais[i]; } catch { /* */ } }
+            if (gui?.pid) { cp.spawnSync('taskkill', ['/T', '/F', '/PID', String(gui.pid)], { windowsHide: true }); }
+            await esperar(3000);
+            const sobra = meus();
+            anotar(`      no fim, meus processos vivos: ${sobra.map(x => `${x.pid} ${x.nome}`).join(', ') || 'nenhum'}`);
+            for (const x of sobra) { cp.spawnSync('taskkill', ['/T', '/F', '/PID', String(x.pid)], { windowsHide: true }); }
         }
     }
 }
