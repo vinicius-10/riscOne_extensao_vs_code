@@ -1,6 +1,6 @@
 # Plano da extensão do VS Code para o processador RISC-V
 
-Data: 2026-12-09 · Status: **F0 e F1 concluídas; próximo passo F2** (mudanças 5 e 8 pendentes no processador) · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
+Data: 2026-12-09 · Status: **F0, F1 e F2 concluídas; próximo passo F3** (mudanças 5 e 8 pendentes no processador) · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
 
 ## Objetivo e critério de pronto
 
@@ -35,6 +35,7 @@ estão os detalhes.
 | Testbenches | Na **aba Testing** do VS Code (`TestController`), no lugar de uma árvore própria (E) | Ícones PASS/FAIL, "rodar todos" e filtros prontos (usuário, 09/12) |
 | Testbenches que rodam um programa | `tb_program` e `tb_netlist_program` usam o **app ativo** (`-App <app ativo>`), o mesmo do botão Simular; o item mostra "app ativo: <app>". `tb_autoteste` usa sempre `autoteste_perifericos` (regra do script) | Usuário, 09/12 |
 | Programa que não cabe na memória | O limite continua no `build_sw.ps1`, que já bloqueia; a extensão mostra a ocupação de IMEM/DMEM por app e uma mensagem clara quando não cabe (G) | Usuário, 09/12 |
+| Compilar antes da troca e da simulação | Sim: "Programa → placa", "Gerar bitstream" e os testbenches com programa (`tb_program`, `tb_netlist_program`) rodam o `build_sw` antes, mesmo o `trocar_programa` e o `run_tb` compilando por dentro. Se não compilar, a ação para ali (na aba Testing, só os testbenches com programa ficam com erro) | O `build_sw.txt` da troca fica vazio quando ela aborta e o `NativeCommandError` esconde a causa (mudança 8); assim a mensagem é clara, os erros do gcc vão para Problemas e a ocupação atualiza. Custa 1–2 s (F2, 09/12) |
 | Ferramentas ausentes | Sem comando "Verificar ambiente": antes de cada job, conferir só a ferramenta que ele usa (H) | Verificar só o que tem demanda (usuário, 09/12) |
 | Placa conectada | Indicador na barra em dois níveis: rápido pelo USB (frequente) e completo pelo JTAG (`-Detect`, só ao clicar e antes de gravar) (U) | Usuário, 09/12 |
 | Scripts desatualizados | **Versão do contrato** (SemVer) no campo `contrato` do descritor `processador.json`; a extensão bloqueia ou desativa recursos conforme a versão. **Não** atualiza scripts sozinha (V) | Não sobrescrever o repositório do processador (usuário, 09/12) |
@@ -58,8 +59,11 @@ extension.ts          ativação (qualquer .xpr ou scripts/run_tb.ps1 no workspa
 │                     recursos (MENOR) (V); nome, memórias e pastas para a barra, a seção Processador e T
 ├── descoberta.ts     apps (watcher na pasta de apps), bases (build/synth/*/dcp), impl_N (<nome>.runs do .xpr),
 │                     testbenches (run_tb -List)
+├── estado.ts         app ativo e últimos usados, modo, base selecionada/fixadas/recentes (workspaceState), último
+│                     build de cada app e estado da placa
 ├── jobs.ts           fila: 1 job Vivado por vez + jobs leves em paralelo; spawn powershell; cancelar = taskkill /T /F;
 │                     comando entre separadores (K); duração por script para a estimativa (X)
+├── acoes.ts          compilar, gerar bitstream, "Programa → placa", gravar .bit, -Detect, com os avisos (I)
 ├── execucoes.ts      acompanha cada job: vivado.log ao vivo, etapa, "sem atividade", PID vivo; jobs do terminal
 │                     por build/execucoes/*.json (Y)
 ├── placa.ts          nível rápido (USB, periódico) e completo (-Detect, sob demanda) (U)
@@ -88,10 +92,13 @@ extension.ts          ativação (qualquer .xpr ou scripts/run_tb.ps1 no workspa
 - **Rota escolhida = "base selecionada"**: um item único (tag do `synth.ps1` ou `impl_N`), salvo por
   workspace, usado por "Gerar bitstream" e pela ação composta. Trocar pela árvore Bases ou pela barra
   de status.
-- **Ação composta "Programa → placa"**: `trocar_programa.ps1 <app> -Base|-Run <base>` → `programar_placa.ps1 <app>`.
-  A compilação já acontece dentro do `trocar_programa.ps1`, e o `build_sw` dela já recusa programa que
-  não cabe. Para antes do `programar` se a troca falhar. Antes de gravar: avisa se o `.bit` é mais velho
-  que os `.mem` do app (I) e se a placa não aparece no USB (U).
+- **Ação composta "Programa → placa"**: `build_sw.ps1 <app>` → `trocar_programa.ps1 <app> -Base|-Run <base>`
+  → `programar_placa.ps1 -Bit <.bit gerado>`, parando no primeiro passo que falhar. O `build_sw` antes
+  dá a mensagem clara e os Problemas (ver Decisões; o `trocar_programa` compila de novo por dentro). Sem
+  base selecionada, abre a busca de bases. Avisos (I): numa base `-Run`, `.mem` instalados mais novos
+  que o checkpoint da `impl_N` (a conferência vai recusar); ao gravar um `.bit` existente de
+  `build/programa/<app>/`, `.bit` mais velho que o último build do app. Na F4, também se a placa não
+  aparece no USB (U).
 - **Ambiente dos scripts**: além de `VIVADO_BIN`, `RISCV_GCC_BIN` e `TEXLIVE_BIN`, a extensão repassa a
   pasta de runs e a pasta de apps configuradas (nomes das variáveis definidos no processador, mudança 3).
 - **Indicador de atividade (Y)**: para jobs da extensão, ela já sabe a pasta de saída e lê o
@@ -176,7 +183,7 @@ que se aproveita e onde:
 | `parse.ts` | Revisado na F0, com testes em `test/parse.test.ts` e saídas reais em `test/fixtures/` | Regex do `build_sw` ganhou o tamanho da DMEM; novos parsers para erro do PowerShell (mensagem quebrada em 120 colunas), erro do `build_sw` (o ligador recusa antes do script), `run_tb`, troca, placa, `historico.csv` e etapas do `vivado.log`; BOM tirado por código, não por um caractere invisível no regex |
 | `jobs.ts` | F1 (`jobs.ts`) | Aproveitar: `spawn` com `cwd` e variáveis de ambiente, leitor de linhas, fila de 1 job do Vivado, `taskkill /T /F`, `DiagnosticCollection` com as regex do gcc/xvlog. Corrigir: decodificar **CP850** (o rascunho lia UTF-8 e estragava acentos), limpar Problemas só da fonte do job (o rascunho limpava tudo a cada job, apagando os de outro job em paralelo), comando entre separadores (K), conferência da ferramenta (H), tempo e etapa (X, Y) |
 | `arvores.ts` | F2 (`descoberta.ts`, `arvores.ts`) | Aproveitar a descoberta de bases e `impl_N` e o tooltip da base. Corrigir: caminhos fixos (`software/apps`, `processador_riscV.runs`) passam a vir da configuração (T); árvores na estrutura do plano (em uso, fixadas, recentes) |
-| `extension.ts` | F2 | Ações compostas a refazer: o `trocar_programa` já compila (o rascunho compilava antes, duas vezes); `tb_program` usa o app ativo (o rascunho perguntava); TCC fora do escopo; árvore Testbenches vira a aba Testing |
+| `extension.ts` | F2 (`acoes.ts`, `testes.ts`) | Ações compostas refeitas: o `build_sw` antes da troca ficou, agora de propósito (ver Decisões), com a mensagem e a ocupação; `tb_program` usa o app ativo (o rascunho perguntava); TCC fora do escopo; árvore Testbenches virou a aba Testing |
 | `package.json` | F1–F2 | Os `problemMatchers` declarados só valem para tarefas (`tasks.json`), não para processos que a extensão abre: ficam para quem roda os scripts por tarefa; a extensão usa a `DiagnosticCollection` com as mesmas regex |
 | `.vscode/launch.json` | Corrigido na F0 | O caminho `D:\valuc\tcc\...` no JSON virava tabulação (`\t`); agora com `/` |
 
@@ -256,7 +263,28 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
     conferir na F2 com um app de teste criado e apagado pelo usuário)
   - Observação: a estimativa (X) só aparece depois de uma execução na mesma janela no perfil de teste,
     porque o VS Code de teste fecha antes de gravar o `workspaceState`; no uso normal ela persiste
-- [ ] F2
+- [x] F2 (09/12). Conferido com `test/integracao/rodar.ps1 -Etapas f2` (scripts reais; caminhos do
+  processador como configuração do perfil temporário, sem `.vscode/settings.json` no processador) e
+  clicando num VS Code de teste:
+  - [x] descoberta pelos caminhos configurados: 6 programas, 1 base do `synth.ps1` com checkpoint
+    (`sem_atrib_base`) e 14 da GUI (ativa: `impl_6`), com WNS/Fmax
+  - [x] árvores Processador (recolhida), Programas (ativo com ✓ e `IMEM 7% · DMEM 2%` depois do 🔨),
+    Bases (Em uso, Todas as bases) e Placa (último `.bit`); busca de bases por fonte, com WNS, Fmax,
+    data e diretivas/estratégia
+  - [x] barra: `⚙`, app ativo com ✓, modo (Simulação/Placa alterna e mostra base e placa só no modo
+    Placa), ▷ com tooltip da ação, 🔨
+  - [x] compilar com sucesso e com programa inexistente (mensagem `programa não encontrado: …`)
+  - [x] simular `selftest` (`tb_program` passa, compilado antes); programa que não compila: `tb_program`
+    com erro sem rodar o `run_tb`
+  - [x] aba Testing: 12 testbenches do `run_tb -List`, "app ativo: …" nos que rodam programa,
+    `tb_alu` rodado pelo botão do item (✓), o item abre o `.sv`
+  - [x] gerar bitstream de `leds` com `sem_atrib_base` (compila antes; 111 s); `-Detect` sem placa →
+    estado "não encontrada"
+  - [ ] gravar na placa (`Programa → placa` e `.bit` existente): falta a placa ligada, com o usuário
+    confirmando
+  - [ ] watchers: criar e apagar uma pasta de app de teste (pelo usuário) e ver a árvore e a busca
+    atualizarem; Problemas do gcc e do xvlog no editor (pendente da F1)
+  - [ ] botões ao passar o mouse nos itens e menu de contexto (o teste por cliques não mostra o hover)
 - [ ] F3
 - [ ] Mudanças 3, 4 e 6 nos scripts do processador
 - [ ] F4
