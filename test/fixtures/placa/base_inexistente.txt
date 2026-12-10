@@ -1,0 +1,8 @@
+D:\valuc\tcc\processador_riscV\scripts\programar_placa.ps1 : Bitstream nao encontrado: 
+D:\valuc\tcc\processador_riscV\build\synth\nao_existe\top_core.bit (rode synth.ps1 -Tag nao_existe -Bitstream)
+No D:\valuc\tcc\processador_riscV\scripts\programar_placa.ps1:71 caractere:67
++ ... ado: $Bit$(if ($Base) { " (rode synth.ps1 -Tag $Base -Bitstream)" })"
++                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : Microsoft.PowerShell.Commands.WriteErrorException,programar_placa.ps1
+ 

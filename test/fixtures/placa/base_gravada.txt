@@ -1,0 +1,6 @@
+bitstream: D:\valuc\tcc\processador_riscV\build\synth\teste_bitstream\top_core.bit (2026-12-10 09:28)
+alvo localhost:3121/xilinx_tcf/Digilent/210292BF6B0EA
+dispositivo xc7a100t_0
+gravado em 2.194 s
+OK
+placa gravada (16,3 s)

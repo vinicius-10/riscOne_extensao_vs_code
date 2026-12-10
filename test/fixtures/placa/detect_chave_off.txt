@@ -1,13 +1,3 @@
 alvo localhost:3121/xilinx_tcf/Digilent/210292BF6B0EA
-Vivado falhou (codigo 1). Erros:
-  ERROR: [Labtools 27-2269] No devices detected on target localhost:3121/xilinx_tcf/Digilent/210292BF6B0EA.
-  ERROR: [Common 17-39] 'open_hw_target' failed due to earlier errors.
-  | Check cable connectivity and that the target board is powered up then
-  | use the disconnect_hw_server and connect_hw_server to re-register this hardware target.
-  | ERROR: [Common 17-39] 'open_hw_target' failed due to earlier errors.
-  | 
-  |     while executing
-  | "open_hw_target [lindex $alvos 0]"
-  |     (file "D:/valuc/tcc/processador_riscV/scripts/programar_placa.tcl" line 25)
-  | INFO: [Common 17-206] Exiting Vivado at Thu Dec 10 09:13:15 2026...
-  log: D:\valuc\tcc\processador_riscV\build\placa\vivado.log
+SEM_PLACA nenhum dispositivo na cadeia JTAG de localhost:3121/xilinx_tcf/Digilent/210292BF6B0EA (placa desligada? confira a chave POWER)
+Placa nao encontrada.

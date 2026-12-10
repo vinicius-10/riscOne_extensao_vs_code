@@ -162,11 +162,19 @@ test('programar_placa -Detect com a placa (pelo Vivado) e com a chave POWER desl
     assert.equal(r.alvo, 'localhost:3121/xilinx_tcf/Digilent/210292BF6B0EA');
     assert.equal(r.dispositivo, 'xc7a100t_0');
     assert.deepEqual([r.concluido, r.segundos], ['encontrada', 16.7]);
-    // Cabo ligado e chave em OFF: o open_hw_target falha e sai como "Vivado falhou" (código 2), sem SEM_PLACA.
-    const off = resultadoPlaca(fixture('placa/detect_chave_off.txt'));
+    // Cabo ligado e chave em OFF, até o contrato 1.6.0: o open_hw_target falha e sai como "Vivado falhou"
+    // (código 2), sem SEM_PLACA.
+    const off = resultadoPlaca(fixture('placa/detect_chave_off_1.4.txt'));
     assert.equal(off.semPlaca, undefined);
     assert.equal(off.concluido, undefined);
-    assert.ok(linhas(fixture('placa/detect_chave_off.txt')).some(l => /No devices detected on target/.test(l)));
+    assert.ok(linhas(fixture('placa/detect_chave_off_1.4.txt')).some(l => /No devices detected on target/.test(l)));
+    // Desde o 1.7.0: SEM_PLACA com a dica da chave POWER (código 3), também na gravação.
+    for (const f of ['placa/detect_chave_off.txt', 'placa/base_chave_off.txt']) {
+        const r = resultadoPlaca(fixture(f));
+        assert.match(r.semPlaca!, /^nenhum dispositivo na cadeia JTAG de localhost:3121\/.*\(placa desligada\? confira a chave POWER\)$/);
+        assert.equal(r.alvo, 'localhost:3121/xilinx_tcf/Digilent/210292BF6B0EA');
+        assert.equal(r.concluido, undefined);
+    }
 });
 
 test('programar_placa -Detect -Rapido (contrato 1.3.0)', () => {
@@ -201,6 +209,20 @@ test('registro de execução (contrato 1.4.0): terminado, código 3 e interrompi
     assert.equal(lerExecucao(''), undefined);
     assert.equal(lerExecucao(fixture('execucoes/run_tb-32720.json').slice(0, 60)), undefined);
     assert.ok(lerExecucao('\ufeff' + fixture('execucoes/run_tb-32720.json')));
+});
+
+test('synth -Bitstream (contrato 1.5.0) e programar_placa -Base (1.6.0)', () => {
+    const texto = fixture('synth/bitstream.txt');
+    assert.equal(timingDoResumo(texto)?.wns, -0.224);
+    assert.match(resultadoTroca(texto).bitstream!, /^D:\\.*\\build\\synth\\teste_bitstream\\top_core\.bit$/);
+    assert.ok(linhas(texto).some(l => /^Bitstream: .*top_core\.bit \(write_bitstream [\d.]+ s\)$/.test(l)));
+    assert.equal(erroPowerShell(fixture('synth/bitstream_synthonly.txt')), '-Bitstream precisa do place e route: nao use junto com -SynthOnly');
+    const g = resultadoPlaca(fixture('placa/base_gravada.txt'));
+    assert.match(g.bitstream!, /build\\synth\\teste_bitstream\\top_core\.bit$/);
+    assert.deepEqual([g.concluido, g.segundos, g.dispositivo], ['gravada', 16.3, 'xc7a100t_0']);
+    assert.match(erroPowerShell(fixture('placa/base_inexistente.txt'))!,
+        /^Bitstream nao encontrado: D:\\.*\\nao_existe\\top_core\.bit \(rode synth\.ps1 -Tag nao_existe -Bitstream\)$/);
+    assert.match(erroPowerShell(fixture('placa/base_e_app.txt'))!, /-Base <tag> \(so um\)/);
 });
 
 test('synth: timing do resumo.txt', () => {

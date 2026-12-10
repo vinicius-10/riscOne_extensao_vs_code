@@ -1,0 +1,8 @@
+D:\valuc\tcc\processador_riscV\scripts\programar_placa.ps1 : Informe o bitstream: <app>, -Bit <arquivo.bit>, -Run 
+<impl_N> ou -Base <tag> (so um), ou use -Detect
+No D:\valuc\tcc\processador_riscV\scripts\programar_placa.ps1:66 caractere:21
++ ... $n -ne 1) { Write-Error 'Informe o bitstream: <app>, -Bit <arquivo.bi ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : Microsoft.PowerShell.Commands.WriteErrorException,programar_placa.ps1
+ 

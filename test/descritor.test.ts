@@ -37,6 +37,13 @@ test('descritor real do processador com pastas (contrato 1.4.0)', () => {
     assert.equal(temRecurso(descritor!.contrato, '1.3.0'), true);
 });
 
+test('descritor real do processador no contrato 1.7.0', () => {
+    const { descritor } = lerDescritor(fixture('descritor/processador_1.7.json'));
+    assert.equal(descritor!.contrato, '1.7.0');
+    assert.deepEqual(situacaoContrato(descritor!.contrato), { bloqueado: false });
+    assert.equal(temRecurso(descritor!.contrato, '1.6.0'), true);
+});
+
 test('descritor mínimo, com BOM, sem memórias nem pastas', () => {
     const { descritor, erro } = lerDescritor(fixture('descritor/minimo_com_bom.json'));
     assert.equal(erro, undefined);

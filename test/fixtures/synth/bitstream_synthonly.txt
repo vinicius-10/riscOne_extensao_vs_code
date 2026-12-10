@@ -1,0 +1,7 @@
+D:\valuc\tcc\processador_riscV\scripts\synth.ps1 : -Bitstream precisa do place e route: nao use junto com -SynthOnly
+No D:\valuc\tcc\processador_riscV\scripts\synth.ps1:74 caractere:35
++ ... ynthOnly) { Write-Error '-Bitstream precisa do place e route: nao use ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : Microsoft.PowerShell.Commands.WriteErrorException,synth.ps1
+ 

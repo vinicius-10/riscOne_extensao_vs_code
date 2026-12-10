@@ -1,0 +1,4 @@
+bitstream: D:\valuc\tcc\processador_riscV\build\synth\teste_bitstream\top_core.bit (2026-12-10 09:28)
+alvo localhost:3121/xilinx_tcf/Digilent/210292BF6B0EA
+SEM_PLACA nenhum dispositivo na cadeia JTAG de localhost:3121/xilinx_tcf/Digilent/210292BF6B0EA (placa desligada? confira a chave POWER)
+Placa nao encontrada.
