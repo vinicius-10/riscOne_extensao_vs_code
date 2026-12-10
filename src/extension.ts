@@ -6,7 +6,7 @@ import * as vscode from 'vscode';
 import { Acoes } from './acoes';
 import { arvoreBases, arvorePlaca, arvoreProcessador, arvoreProgramas, No } from './arvores';
 import { buscarApp, buscarBase } from './busca';
-import { acharRaiz, configuracaoInicial, escolherPastaApps, escolherProjeto, pastaApps, projetoVivado } from './config';
+import { acharRaiz, cfg, configuracaoInicial, escolherPastaApps, escolherProjeto, pastaApps, projetoVivado } from './config';
 import { Base, descobrirBases, listarApps, pastaRuns } from './descoberta';
 import { CONTRATO_SEM_DESCRITOR, lerDescritor, situacaoContrato } from './descritor';
 import { Estado } from './estado';
@@ -36,10 +36,11 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
         return { descritor, bloqueio: situacaoContrato(descritor!.contrato).motivo };
     };
     desc = lerEstadoDescritor();
+    const contrato = () => desc.descritor?.contrato ?? CONTRATO_SEM_DESCRITOR;
 
     const jobs = new JobRunner(raiz, ctx.workspaceState, () => desc.bloqueio);
     const estado = new Estado(ctx.workspaceState);
-    const acoes = new Acoes(raiz, jobs, estado);
+    const acoes = new Acoes(raiz, jobs, estado, contrato);
     const testes = new Testbenches(raiz, jobs, estado, acoes);
     const barra = new BarraDeStatus(raiz, jobs, () => desc, estado);
     const comparacao = new PainelComparacao(raiz, estado);
@@ -158,7 +159,10 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
     reg('riscv.simular', comApp(app => testes.simular(app)));
     reg('riscv.gravarPrograma', comApp(app => acoes.gravarPrograma(app)));
     reg('riscv.executar', () => vscode.commands.executeCommand(estado.modo === 'placa' ? 'riscv.gravarPrograma' : 'riscv.simular'));
-    reg('riscv.alternarModo', () => estado.alternarModo());
+    reg('riscv.alternarModo', async () => {
+        await estado.alternarModo();
+        if (estado.modo === 'placa') { acoes.conferirUsb(); }
+    });
     reg('riscv.escolherApp', async () => {
         const app = await buscarApp(estado);
         if (app) { await estado.definirAppAtivo(app); }
@@ -191,8 +195,24 @@ export function activate(ctx: vscode.ExtensionContext): Api | undefined {
     reg('riscv.compararBases', () => comparacao.abrir());
     reg('riscv.abrirRelatorioBase', (x: Base | No) => vscode.window.showTextDocument(vscode.Uri.file(baseDe(x).relatorio)));
 
-    // Placa (U parte 1)
+    // Placa (U): pelo JTAG ao clicar; pelo USB de tempos em tempos no modo Placa, com a janela em foco
     reg('riscv.detectarPlaca', () => acoes.detectarPlaca());
+    let timerUsb: NodeJS.Timeout | undefined;
+    const programarUsb = () => {
+        clearInterval(timerUsb);
+        const seg = cfg().get<number>('intervaloPlacaUsb') ?? 15;
+        if (seg <= 0) { return; }
+        timerUsb = setInterval(() => {
+            if (estado.modo === 'placa' && vscode.window.state.focused && !jobs.ativos.some(j => j.nome === 'programar_placa')) {
+                acoes.conferirUsb();
+            }
+        }, seg * 1000);
+    };
+    programarUsb();
+    ctx.subscriptions.push({ dispose: () => clearInterval(timerUsb) }, vscode.workspace.onDidChangeConfiguration(e => {
+        if (e.affectsConfiguration('riscv.intervaloPlacaUsb')) { programarUsb(); }
+    }));
+    if (estado.modo === 'placa') { acoes.conferirUsb(); }
     reg('riscv.gravarBit', async (x?: string | No) => {
         let bit = typeof x === 'string' ? x : x?.bit;
         if (!bit) {

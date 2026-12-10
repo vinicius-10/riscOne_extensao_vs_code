@@ -1,5 +1,5 @@
 // Itens da barra de status, da esquerda para a direita: ⚙ do processador, app ativo (A, F, G), modo (C),
-// ▷, 🔨, base selecionada, placa (U parte 1) e o indicador de atividade dos jobs (X, Y parte 1).
+// ▷, 🔨, base selecionada, placa (U: USB e JTAG) e o indicador de atividade dos jobs (X, Y parte 1).
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { avisosDeCaminho } from './arvores';
@@ -86,12 +86,13 @@ export class BarraDeStatus implements vscode.Disposable {
         const placaTxt = {
             'nao-verificada': ['$(circle-outline)', 'Placa ?'],
             'verificando': ['$(sync~spin)', 'Placa…'],
+            'conectada': ['$(plug)', 'Placa (USB)'],
             'ok': ['$(pass)', 'Placa'],
             'nao-encontrada': ['$(debug-disconnect)', 'Sem placa'],
             'erro': ['$(error)', 'Placa'],
         }[p.situacao];
         this.placa.text = placaTxt.join(' ');
-        this.placa.tooltip = `${{ 'nao-verificada': 'Placa não verificada', 'verificando': 'Procurando a placa pelo JTAG…', 'ok': 'Placa encontrada', 'nao-encontrada': 'Placa não encontrada', 'erro': 'Erro ao verificar a placa' }[p.situacao]}` +
+        this.placa.tooltip = `${{ 'nao-verificada': 'Placa não verificada', 'verificando': 'Procurando a placa pelo JTAG…', 'conectada': 'Cabo da placa conectado (USB); o FPGA só é conferido pelo JTAG', 'ok': 'Placa encontrada pelo JTAG', 'nao-encontrada': 'Placa não encontrada', 'erro': 'Erro ao verificar a placa' }[p.situacao]}` +
             `${p.detalhe ? `: ${p.detalhe}` : ''}${p.quando ? ` (às ${p.quando.toLocaleTimeString('pt-BR')})` : ''}\nClique para procurar pelo JTAG (abre o Vivado: 15–40 s)`;
         // O modo decide o que aparece: base e placa só interessam para gravar.
         for (const it of [this.app, this.modo, this.executar, this.compilar]) { it.show(); }

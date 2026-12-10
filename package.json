@@ -236,6 +236,12 @@
           "default": "D:\\ProgramFiles\\texlive\\2021\\bin\\win32",
           "description": "Pasta bin do TeX Live (repassada como TEXLIVE_BIN)."
         },
+        "riscv.intervaloPlacaUsb": {
+          "type": "number",
+          "default": 15,
+          "minimum": 0,
+          "markdownDescription": "Segundos entre as conferências da placa pelo USB (`programar_placa.ps1 -Detect -Rapido`, sem abrir o Vivado) no modo Placa, com a janela em foco. Vê o cabo da placa, não o FPGA. `0` desliga. Precisa dos scripts no contrato 1.3.0 ou mais."
+        },
         "riscv.limiteSemAtividade": {
           "type": "number",
           "default": 3,

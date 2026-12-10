@@ -1,19 +1,30 @@
 // Ações do dia a dia sobre um programa: compilar (F, G), gerar o bitstream com a base selecionada,
-// a ação composta "Programa → placa" e gravar um .bit (com os avisos de I), e a placa pelo -Detect (U parte 1).
+// a ação composta "Programa → placa" e gravar um .bit (com os avisos de I), e a placa pelo -Detect (U parte 1)
+// e pelo USB (-Detect -Rapido, U parte 2).
 // Quem compila por dentro (trocar_programa, tb_program) é precedido de um build_sw: dá a mensagem clara
 // quando o programa não cabe, manda os erros do gcc para Problemas e atualiza a ocupação (1–2 s a mais).
+import * as cp from 'child_process';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { buscarBase } from './busca';
 import { Base, maisRecente, memDe, pastaMemInstalados } from './descoberta';
 import { Estado } from './estado';
-import { projetoVivado } from './config';
+import { ambiente, projetoVivado } from './config';
+import { temRecurso } from './descritor';
 import { JobResult, JobRunner } from './jobs';
-import { erroBuildSw, erroPowerShell, linhas, Ocupacao, ocupacaoBuildSw, resultadoPlaca, resultadoTroca } from './parse';
+import { decodificarCp850, erroBuildSw, erroPowerShell, linhas, Ocupacao, ocupacaoBuildSw, ResultadoPlaca, resultadoPlaca, resultadoTroca } from './parse';
 import { dataCurta, textoOcupacao } from './textos';
 
 export class Acoes {
-    constructor(private readonly raiz: string, private readonly jobs: JobRunner, private readonly estado: Estado) { }
+    private usbRodando = false;
+
+    constructor(
+        private readonly raiz: string,
+        private readonly jobs: JobRunner,
+        private readonly estado: Estado,
+        /** Versão do contrato dos scripts (processador.json). */
+        private readonly contrato: () => string,
+    ) { }
 
     /**
      * Notificação de falha com o motivo e o botão para a saída (nada quando o job nem começou). Não espera
@@ -146,8 +157,16 @@ export class Acoes {
         await this.gravar(['-Bit', arquivo], `Gravar ${path.relative(this.raiz, arquivo)}`);
     }
 
-    /** programar_placa e o estado da placa (0 gravada, 3 sem placa). */
+    /** programar_placa e o estado da placa (0 gravada, 3 sem placa). Antes, a placa no USB (I, U parte 2). */
     private async gravar(args: string[], titulo: string) {
+        const usb = await this.placaNoUsb();
+        if (usb?.codigo === 3) {
+            this.estado.definirPlaca('nao-encontrada', usb.placa.semPlaca);
+            const r = await vscode.window.showWarningMessage('A placa não aparece no USB.', {
+                modal: true, detail: `${usb.placa.semPlaca ?? 'nenhum adaptador USB-JTAG'}. Confira o cabo USB da placa antes de gravar.`,
+            }, 'Gravar mesmo assim');
+            if (r !== 'Gravar mesmo assim') { return; }
+        }
         const r = await this.jobs.run({
             script: 'scripts/programar_placa.ps1', args, vivado: true, ferramentas: ['vivado'], log: 'build/placa/vivado.log',
         });
@@ -177,5 +196,44 @@ export class Acoes {
         else { this.estado.definirPlaca('erro', erroPowerShell(r.linhas.join('\n')) ?? `código ${r.codigo}`); }
         if (r.codigo === 3) { vscode.window.showWarningMessage(`Placa não encontrada: ${p.semPlaca ?? 'nenhum alvo JTAG'}.`); }
         else if (r.codigo !== 0) { this.falhou('Detectar placa', r); }
+    }
+
+    /**
+     * programar_placa -Detect -Rapido (contrato 1.3.0): o adaptador USB-JTAG da placa nos dispositivos do
+     * Windows, sem abrir o Vivado (~1,5 s). Vê o cabo, não o FPGA (com a chave POWER em OFF ainda acha).
+     * Fora da fila e da saída: é uma consulta. Sem o recurso nos scripts: undefined.
+     */
+    placaNoUsb(): Promise<{ codigo: number; placa: ResultadoPlaca } | undefined> {
+        if (!temRecurso(this.contrato(), '1.3.0')) { return Promise.resolve(undefined); }
+        return new Promise(resolve => cp.execFile('powershell.exe',
+            ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(this.raiz, 'scripts', 'programar_placa.ps1'), '-Detect', '-Rapido'],
+            { cwd: this.raiz, env: ambiente(this.raiz), windowsHide: true, timeout: 20000, encoding: 'buffer' },
+            (err, stdout) => {
+                const codigo = !err ? 0 : typeof (err as { code?: unknown }).code === 'number' ? (err as { code: number }).code : -1;
+                resolve({ codigo, placa: resultadoPlaca(decodificarCp850(stdout)) });
+            }));
+    }
+
+    /**
+     * Conferência periódica pelo USB (no modo Placa): cabo ligado → "conectada" (ou continua "ok", se o
+     * JTAG já achou); cabo tirado → "não encontrada". Só mexe no estado quando a situação muda.
+     */
+    async conferirUsb() {
+        // Função, e não a propriedade, para o TypeScript não fixar a situação de antes do await.
+        const situacao = () => this.estado.placa.situacao;
+        if (this.usbRodando || situacao() === 'verificando') { return; }
+        this.usbRodando = true;
+        try {
+            const u = await this.placaNoUsb();
+            const atual = situacao();
+            if (!u || atual === 'verificando') { return; }
+            if (u.codigo === 0 && (atual === 'nao-verificada' || atual === 'nao-encontrada')) {
+                this.estado.definirPlaca('conectada', u.placa.adaptador);
+            } else if (u.codigo === 3 && atual !== 'nao-encontrada') {
+                this.estado.definirPlaca('nao-encontrada', u.placa.semPlaca);
+            }
+        } finally {
+            this.usbRodando = false;
+        }
     }
 }

@@ -13,7 +13,8 @@ export interface Build {
     erro?: string;
 }
 
-export type SituacaoPlaca = 'nao-verificada' | 'verificando' | 'ok' | 'nao-encontrada' | 'erro';
+/** 'conectada' = o cabo da placa aparece no USB (-Detect -Rapido), sem conferir o FPGA; 'ok' = achada pelo JTAG. */
+export type SituacaoPlaca = 'nao-verificada' | 'verificando' | 'conectada' | 'ok' | 'nao-encontrada' | 'erro';
 
 const K = {
     appAtivo: 'riscv.appAtivo',

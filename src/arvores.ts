@@ -137,7 +137,8 @@ export function arvorePlaca(raiz: string, estado: Estado): Arvore {
         const textos = {
             'nao-verificada': ['Placa não verificada', 'circle-outline'],
             'verificando': ['Verificando a placa…', 'sync~spin'],
-            'ok': ['Placa encontrada', 'pass-filled'],
+            'conectada': ['Placa conectada (USB)', 'plug'],
+            'ok': ['Placa encontrada (JTAG)', 'pass-filled'],
             'nao-encontrada': ['Placa não encontrada', 'debug-disconnect'],
             'erro': ['Erro ao verificar a placa', 'error'],
         } as const;
