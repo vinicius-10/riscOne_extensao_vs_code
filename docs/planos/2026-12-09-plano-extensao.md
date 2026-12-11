@@ -285,11 +285,12 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
     `tb_alu` rodado pelo botão do item (✓), o item abre o `.sv`
   - [x] gerar bitstream de `leds` com `sem_atrib_base` (compila antes; 111 s); `-Detect` sem placa →
     estado "não encontrada"
-  - [ ] gravar na placa (`Programa → placa` e `.bit` existente): falta a placa ligada, com o usuário
-    confirmando
-  - [ ] watchers: criar e apagar uma pasta de app de teste (pelo usuário) e ver a árvore e a busca
-    atualizarem; Problemas do gcc e do xvlog no editor (pendente da F1)
-  - [ ] botões ao passar o mouse nos itens e menu de contexto (o teste por cliques não mostra o hover)
+  - [x] gravar na placa (`Programa → placa` e `.bit` existente): conferido pelo usuário com a placa
+    ligada (testes à mão de 10/12)
+  - [x] watchers: criar e apagar uma pasta de app de teste e ver a árvore e a busca atualizarem
+    (usuário, testes à mão de 10/12)
+  - [ ] Problemas do gcc e do xvlog no editor (pendente da F1): não testado com um app real com erro
+  - [x] botões ao passar o mouse nos itens e menu de contexto (usuário, testes à mão de 10/12)
 - [x] F3 (09/12). Conferido com `test/integracao/rodar.ps1 -Etapas f3` e olhando o VS Code de teste:
   - [x] "Comparação de bases": 57 linhas (43 tags do `historico.csv`, só `sem_atrib_base` com
     checkpoint, e 14 implementações da GUI com WNS/TNS/Fmax do relatório de timing e LUTs/FFs/BRAM/DSP
@@ -325,14 +326,14 @@ Cada fase termina com teste manual no Extension Development Host; os commits vã
     processos abertos pelo script (o PID pode ser o terminal do usuário)
   - [x] integração f4: pasta de programas por variável, placa pelo USB (código 0 em 1,4 s com a placa),
     `run_tb` rodado fora, fila esperando um `-Detect` de fora e "interrompido" ao matá-lo
-  - [ ] à mão: menu do indicador com um job de fora (ver log, cancelar com confirmação)
+  - [x] à mão: menu do indicador com um job de fora (ver log, cancelar com confirmação), pelo usuário em 10/12
 - [x] Mudanças 1 e 2 nos scripts do processador (10/12, lote 3; commits `49d4898`, `89383e6` e, com a
   correção da chave OFF aprovada pelo usuário, `c6dbdd7`): contrato **1.7.0**. `synth.ps1 -Bitstream`
   (implica `-SaveDcp`; `.bit` mesmo com o timing violado, código 1), `programar_placa.ps1 -Base <tag>` e
   a placa desligada saindo como `SEM_PLACA`, código 3. Conferido aqui: diff, saídas reais nas fixtures
   (`synth/bitstream*`, `placa/base_*`, `placa/detect_chave_off*`), FLUXO §2, §5, §8 e §12, `npm test` e a
   integração completa
-- [ ] F5 (10/12):
+- [x] F5 (10/12):
   - [x] "Nova base" (`riscv.novaBase`: + na árvore Bases, menu do programa e paleta): preset de
     diretivas (Padrão, Explore, Explore + phys_opt, Esforço máximo), nome da tag (sugere
     `<app>_<preset>`; avisa se a pasta já existe) e "Base e .bit" (`-Bitstream`, contrato 1.5.0) ou "Só
