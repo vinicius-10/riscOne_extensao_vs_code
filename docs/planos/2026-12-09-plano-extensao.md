@@ -1,6 +1,6 @@
 # Plano da extensão do VS Code para o processador RISC-V
 
-Data: 2026-12-09 · Status: **F0 a F4 concluídas; mudanças 5, 8, 3, 4, 6, 1 e 2 feitas no processador (contrato 1.7.0); F5 com o código pronto (falta o teste à mão)** · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
+Data: 2026-12-09 · Status: **F0 a F6 concluídas; mudanças 1 a 8 feitas no processador (contrato 1.8.0); teste final da extensão instalada aprovado em 10/12 ([roteiro](2026-12-10-teste-final.md)). Ajustes de usabilidade ficaram para depois.** · Contrato com os scripts: [`../FLUXO_PROCESSADOR.md`](../FLUXO_PROCESSADOR.md) · Ideias vindas de outras extensões: [`2026-12-09-comparativo-extensoes.md`](2026-12-09-comparativo-extensoes.md)
 
 ## Objetivo e critério de pronto
 
