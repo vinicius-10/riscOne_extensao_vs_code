@@ -4,7 +4,11 @@
   "description": "Interface para o fluxo do processador RISC-V do TCC: compilar, simular, gerar bitstream e gravar a Nexys A7.",
   "version": "0.1.0",
   "publisher": "vinicius-10",
-  "license": "UNLICENSED",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vinicius-10/riscOne_extensao_vs_code.git"
+  },
   "private": true,
   "engines": {
     "vscode": "^1.100.0"

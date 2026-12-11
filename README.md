@@ -7,9 +7,15 @@
 ![Contrato](https://img.shields.io/badge/Contrato%20dos%20scripts-1.8.0-informational)
 ![Status do Projeto](https://img.shields.io/badge/Status-Em%20uso-green)
 ![Tipo](https://img.shields.io/badge/Tipo-Acadêmico-blue)
+![Licença](https://img.shields.io/badge/Licença-MIT-green)
 
-Extensão do VS Code para o [RiscOne](https://github.com/vinicius-10/RiscOne), o processador RISC-V RV32I
-monociclo feito como Trabalho de Conclusão de Curso. Ela tem painel, botões e barra de status, e cobre
+Extensão do VS Code desenvolvida especialmente para o **[RiscOne](https://github.com/vinicius-10/RiscOne)**,
+o processador RISC-V RV32I monociclo feito como Trabalho de Conclusão de Curso. O processador, os scripts
+e a documentação ficam no repositório dele: <https://github.com/vinicius-10/RiscOne>.
+
+A extensão pode ser reutilizada, editada e distribuída livremente, sob a [licença MIT](LICENSE).
+
+Ela tem painel, botões e barra de status, e cobre
 estes passos sem digitar comandos:
 
 - compilar um programa;
@@ -38,6 +44,7 @@ Destaques:
 - [Implementações da GUI e a ponte](#implementações-da-gui-e-a-ponte)
 - [Desenvolvimento](#desenvolvimento)
 - [Limitações conhecidas](#limitações-conhecidas)
+- [Licença](#licença)
 
 **Documentos em [`docs/`](docs/)**
 
@@ -234,3 +241,10 @@ npm run package      # gera o .vsix
   - Sem `processador.json`, os scripts recusam rodar.
 - Alguns resultados e erros só aparecem no canal de saída. O principal é o da simulação. Esses e outros
   ajustes estão em [planos/2026-12-10-usabilidade.md](docs/planos/2026-12-10-usabilidade.md).
+
+## Licença
+
+[MIT](LICENSE): a extensão pode ser usada, copiada, modificada e distribuída livremente, desde que o aviso de
+copyright e a licença acompanhem as cópias. Ela foi feita para o [RiscOne](https://github.com/vinicius-10/RiscOne),
+mas pode ser adaptada para outros processadores que sigam o mesmo contrato de scripts
+([FLUXO_PROCESSADOR.md](docs/FLUXO_PROCESSADOR.md)).
